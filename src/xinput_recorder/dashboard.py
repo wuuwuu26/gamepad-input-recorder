@@ -46,15 +46,30 @@ def make_html() -> str:
               border:3px solid transparent; background:transparent; }
   .holo.btn.on { border-color:var(--c); box-shadow:0 0 16px 3px var(--c),
                  inset 0 0 8px var(--c); }
-  .holo.dpad { width:4%; height:2.6%; border-radius:2px; background:transparent;
-               border:2px solid transparent; }
-  .holo.dpad.on { border-color:#3fb950; background:rgba(63,185,80,.45);
-                  box-shadow:0 0 10px #3fb950; }
   .holo.stick { width:9.5%; aspect-ratio:1; border:2px solid rgba(88,166,255,.5);
                 border-radius:50%; background:rgba(88,166,255,.08); }
-  .holo.trig { width:13%; height:2%; border-radius:3px; background:rgba(255,255,255,.12);
+  .holo.shoulder { border:2px solid transparent; border-radius:50% / 60%;
+                   background:transparent; }
+  .holo.shoulder.on { border-color:#3fb950; background:rgba(63,185,80,.4);
+                      box-shadow:0 0 10px #3fb950; }
+  .holo.trig { width:14%; height:2%; border-radius:3px; background:rgba(255,255,255,.12);
                border:1px solid #0a0c0f; }
   .holo.trig i { display:block; height:100%; width:0; border-radius:3px; }
+  .holo.mini { width:4.5%; aspect-ratio:1; border:2px solid transparent;
+               border-radius:50%; background:transparent; }
+  .holo.mini.on { border-color:#3fb950; background:rgba(63,185,80,.5);
+                  box-shadow:0 0 10px #3fb950; }
+  .holo.unsupported { width:7%; aspect-ratio:1; border:2px dashed rgba(139,148,158,.5);
+                      border-radius:50%; background:rgba(139,148,158,.06); }
+  /* d-pad: a real cross made of four arms */
+  .dpad-wrap { position:absolute; width:10.5%; aspect-ratio:1; transform:translate(-50%,-50%); }
+  .holo.dpad-arm { position:absolute; border:2px solid transparent; background:transparent; }
+  .holo.dpad-arm.on { background:rgba(63,185,80,.55); border-color:#3fb950;
+                      box-shadow:0 0 8px #3fb950; }
+  .dpad-arm.up    { left:32%; top:0;   width:36%; height:38%; border-radius:3px 3px 0 0; }
+  .dpad-arm.down  { left:32%; top:62%; width:36%; height:38%; border-radius:0 0 3px 3px; }
+  .dpad-arm.left  { left:0;   top:32%; width:38%; height:36%; border-radius:3px 0 0 3px; }
+  .dpad-arm.right { left:62%; top:32%; width:38%; height:36%; border-radius:0 3px 3px 0; }
   #curve { width:100%; height:210px; display:block; }
   .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; }
   .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px;
@@ -81,18 +96,31 @@ def make_html() -> str:
         <text x="260" y="170" fill="#8b949e" font-size="16" text-anchor="middle">Place controller.png in the project folder</text>
       </svg>
       <div id="ov" class="overlay">
-        <span class="holo dpad" data-k="DU" style="left:36.9%;top:45.5%"></span>
-        <span class="holo dpad" data-k="DD" style="left:36.9%;top:56%"></span>
-        <span class="holo dpad" data-k="DL" style="left:31.5%;top:50.8%"></span>
-        <span class="holo dpad" data-k="DR" style="left:42.3%;top:50.8%"></span>
-        <span class="holo btn" data-k="A" style="left:75.8%;top:37.3%;--c:#3fb950"></span>
-        <span class="holo btn" data-k="B" style="left:82.6%;top:28.5%;--c:#f85149"></span>
-        <span class="holo btn" data-k="X" style="left:68.9%;top:27.5%;--c:#58a6ff"></span>
-        <span class="holo btn" data-k="Y" style="left:75.5%;top:18%;--c:#d29922"></span>
-        <span class="holo stick" id="ovLS" style="left:24.2%;top:27.4%"></span>
-        <span class="holo stick" id="ovRS" style="left:63.1%;top:48.9%"></span>
-        <span class="holo trig" id="ovLT" style="left:26%;top:6%"><i style="background:#58a6ff"></i></span>
-        <span class="holo trig" id="ovRT" style="left:66%;top:6%"><i style="background:#f85149"></i></span>
+        <!-- shoulder buttons + analog triggers -->
+        <span class="holo shoulder" data-k="LB" style="left:27.4%;top:3.6%;width:13.5%;height:5.4%" title="LB"></span>
+        <span class="holo shoulder" data-k="RB" style="left:72.5%;top:3.6%;width:13%;height:5.4%" title="RB"></span>
+        <span class="holo trig" id="ovLT" style="left:27.4%;top:1.2%;width:12%;height:1.8%" title="LT"><i style="background:#58a6ff"></i></span>
+        <span class="holo trig" id="ovRT" style="left:72.5%;top:1.2%;width:12%;height:1.8%" title="RT"><i style="background:#f85149"></i></span>
+        <!-- d-pad: four arms forming a cross -->
+        <div class="dpad-wrap" style="left:36.52%;top:50.94%">
+          <span class="holo dpad-arm up" data-k="DU"></span>
+          <span class="holo dpad-arm down" data-k="DD"></span>
+          <span class="holo dpad-arm left" data-k="DL"></span>
+          <span class="holo dpad-arm right" data-k="DR"></span>
+        </div>
+        <!-- face buttons -->
+        <span class="holo btn" data-k="A" style="left:75.66%;top:37.26%;--c:#3fb950" title="A"></span>
+        <span class="holo btn" data-k="B" style="left:82.46%;top:28.03%;--c:#f85149" title="B"></span>
+        <span class="holo btn" data-k="X" style="left:68.85%;top:27.52%;--c:#58a6ff" title="X"></span>
+        <span class="holo btn" data-k="Y" style="left:75.66%;top:18.12%;--c:#d29922" title="Y"></span>
+        <!-- sticks -->
+        <span class="holo stick" id="ovLS" style="left:24.34%;top:27.86%" title="Left stick"></span>
+        <span class="holo stick" id="ovRS" style="left:63.13%;top:49.40%" title="Right stick"></span>
+        <!-- center: view / menu / guide -->
+        <span class="holo mini" data-k="BACK" style="left:42.60%;top:27.18%" title="View (Back)"></span>
+        <span class="holo mini" data-k="START" style="left:57.28%;top:27.18%" title="Menu (Start)"></span>
+        <span class="holo unsupported" style="left:49.93%;top:15.52%;width:8%" title="Guide/Xbox key — not exposed by XInputGetState"></span>
+        <span class="holo unsupported" style="left:49.78%;top:35.15%;width:6.5%" title="Share/Capture — not exposed by XInputGetState"></span>
       </div>
     </div>
   </div>
@@ -142,6 +170,12 @@ function drawPad(d){
     else if(k==='DD') on=!!(d.buttons&2);
     else if(k==='DL') on=!!(d.buttons&4);
     else if(k==='DR') on=!!(d.buttons&8);
+    else if(k==='LB') on=!!(d.buttons&0x100);
+    else if(k==='RB') on=!!(d.buttons&0x200);
+    else if(k==='BACK') on=!!(d.buttons&0x20);
+    else if(k==='START') on=!!(d.buttons&0x10);
+    else if(k==='L3') on=!!(d.buttons&0x40);
+    else if(k==='R3') on=!!(d.buttons&0x80);
     el.classList.toggle('on', on);
   });
   // sticks: nudge hotspot within a small radius
