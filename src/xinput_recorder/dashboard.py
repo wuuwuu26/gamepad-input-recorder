@@ -112,9 +112,10 @@ def make_html() -> str:
   <div class="stat"><div class="k">Sample rate</div><div class="v" id="s-rate">— Hz</div></div>
   <div class="stat"><div class="k">Samples</div><div class="v" id="s-count">0</div></div>
   <div class="stat"><div class="k">Pressed</div><div class="v" id="s-btn">—</div></div>
+  <div class="stat"><div class="k">Latency</div><div class="v" id="s-lat">— ms</div></div>
   <div class="stat"><div class="k">Connection</div><div class="v" id="s-conn">—</div></div>
 </div>
-<p class="hint">Recording at 1000 Hz · dashboard @ 60 Hz (TCP_NODELAY) · data via SSE · no external libraries</p>
+<p class="hint">Recording at 1000 Hz · dashboard @ 240 Hz (TCP_NODELAY) · end-to-end latency shown above · data via SSE · no external libraries</p>
 <script>
 const $=id=>document.getElementById(id);
 const cv=$('curve').getContext('2d');
@@ -170,24 +171,41 @@ function drawCurve(){
       i?cv.lineTo(x,y):cv.moveTo(x,y); }); cv.stroke();
   });
 }
+let latSmoothed=0, pending=null, dirty=false;
 const es=new EventSource('/events');
 es.onmessage=e=>{
   const d=JSON.parse(e.data);
-  drawPad(d);
-  hist.a.push(d.buttons&4096?1:-1);
-  hist.lt.push(d.lt/255*2-1); hist.rt.push(d.rt/255*2-1);
-  hist.lsx.push(d.ls_x/32768); hist.rsx.push(d.rs_x/32768);
-  for(const k in hist){ if(hist[k].length>N) hist[k].shift(); }
-  drawCurve();
-  // real sample-rate from the recorder's own counter
-  const now=performance.now();
+  // true end-to-end latency: server wall clock -> browser wall clock
+  if(d.wall){ const browserNow=performance.timeOrigin+performance.now();
+    const lat=Math.max(0,browserNow-d.wall*1000);
+    latSmoothed=latSmoothed?latSmoothed*0.85+lat*0.15:lat;
+    $('s-lat').textContent=latSmoothed.toFixed(1)+' ms';
+    $('s-lat').style.color=latSmoothed>50?'#f85149':(latSmoothed>20?'#d29922':'#3fb950');
+  }
+  // Just store the newest state; painting happens in rAF, aligned to vsync.
+  pending=d; dirty=true;
   if(d.sample_count!=null){
+    const now=performance.now();
     const dc=d.sample_count-lastCount, dt=(now-lastT)/1000;
     if(dt>0.1){ rate=rate*0.7+(dc/dt)*0.3; lastCount=d.sample_count; lastT=now; }
     $('s-rate').textContent=Math.round(rate)+' Hz';
   }
   $('s-count').textContent=d.sample_count??'—';
 };
+// Paint once per display frame (vsync-aligned): no half-frame wasted paint.
+function frame(){
+  if(dirty && pending){
+    const d=pending; pending=null; dirty=false;
+    drawPad(d);
+    hist.a.push(d.buttons&4096?1:-1);
+    hist.lt.push(d.lt/255*2-1); hist.rt.push(d.rt/255*2-1);
+    hist.lsx.push(d.ls_x/32768); hist.rsx.push(d.rs_x/32768);
+    for(const k in hist){ if(hist[k].length>N) hist[k].shift(); }
+    drawCurve();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 es.onerror=()=>{ $('live').textContent='RECONNECTING'; $('live').style.color='#f85149'; };
 es.onopen=()=>{ $('live').textContent='LIVE'; $('live').style.color='#3fb950'; };
 </script></body></html>"""

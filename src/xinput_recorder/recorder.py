@@ -13,7 +13,7 @@ from .models import CSV_COLUMNS, Sample, Session, load_csv
 
 _SENTINEL = object()
 _QUEUE_CAPACITY = 10000
-_PUBLISH_HZ = 60
+_PUBLISH_HZ = 240
 
 
 class ControllerRecorder:
@@ -79,6 +79,7 @@ class ControllerRecorder:
     def publish(self, sample: Sample) -> None:
         """Best-effort, non-blocking push to subscribers."""
         msg = {
+            "wall": time.time(),          # wall clock for end-to-end latency measurement
             "timestamp_us": sample.timestamp_us,
             "buttons": sample.buttons,
             "lt": sample.lt,
