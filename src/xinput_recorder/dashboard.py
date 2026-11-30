@@ -37,39 +37,23 @@ def make_html() -> str:
   .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
   .card h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:1px;
              color:var(--dim); margin:0 0 10px; font-weight:600; }
-  .padwrap { position:relative; width:100%; max-width:560px; margin:0 auto; }
-  #padimg, #padfallback { width:100%; height:auto; display:block; border-radius:8px; }
-  .overlay { position:absolute; inset:0; pointer-events:none; }
-  .holo { position:absolute; transform:translate(-50%,-50%); border-radius:50%;
-          transition:none; }
-  .holo.btn { width:6.2%; aspect-ratio:1; border-radius:50%;
-              border:3px solid transparent; background:transparent; }
-  .holo.btn.on { border-color:var(--c); box-shadow:0 0 16px 3px var(--c),
-                 inset 0 0 8px var(--c); }
-  .holo.stick { width:9.5%; aspect-ratio:1; border:2px solid rgba(88,166,255,.5);
-                border-radius:50%; background:rgba(88,166,255,.08); }
-  .holo.shoulder { inset:0; width:100%; height:100%; border:none; background:transparent; }
-  .holo.shoulder.on { background:rgba(63,185,80,.55); box-shadow:inset 0 0 12px #3fb950; }
-  .holo.trig { width:14%; height:2%; border-radius:3px; background:rgba(255,255,255,.12);
-               border:1px solid #0a0c0f; }
-  .holo.trig i { display:block; height:100%; width:0; border-radius:3px; }
-  .holo.mini { width:4.5%; aspect-ratio:1; border:2px solid transparent;
-               border-radius:50%; background:transparent; }
-  .holo.mini.on { border-color:#3fb950; background:rgba(63,185,80,.5);
-                  box-shadow:0 0 10px #3fb950; }
-  .holo.unsupported { border:2px dashed rgba(139,148,158,.6);
-                      background:rgba(139,148,158,.08); }
-  .holo.unsupported.guide { border-radius:50%; }        /* Xbox logo = circle */
-  .holo.unsupported.capture { border-radius:22%/40%; }  /* share key = rounded rect */
-  /* d-pad: a real cross made of four arms */
-  .dpad-wrap { position:absolute; width:10.5%; aspect-ratio:1; transform:translate(-50%,-50%); }
-  .holo.dpad-arm { position:absolute; border:2px solid transparent; background:transparent; }
-  .holo.dpad-arm.on { background:rgba(63,185,80,.55); border-color:#3fb950;
-                      box-shadow:0 0 8px #3fb950; }
-  .dpad-arm.up    { left:34%; top:0;   width:32%; height:39%; border-radius:2px 2px 0 0; }
-  .dpad-arm.down  { left:34%; top:61%; width:32%; height:39%; border-radius:0 0 2px 2px; }
-  .dpad-arm.left  { left:0;   top:34%; width:39%; height:32%; border-radius:2px 0 0 2px; }
-  .dpad-arm.right { left:61%; top:34%; width:39%; height:32%; border-radius:0 2px 2px 0; }
+  #pad { width:100%; height:auto; display:block; }
+  #pad image { pointer-events:none; }
+  #pad.noimg image { opacity:0; }
+  /* SVG hotspots: invisible until active */
+  #pad .hot { fill:transparent; stroke:transparent; stroke-width:3; transition:none; }
+  #pad .hot.on { stroke:var(--c,#3fb950); fill:rgba(63,185,80,.28);
+                 filter:drop-shadow(0 0 6px var(--c,#3fb950)); }
+  #pad .hot.shoulder.on { fill:rgba(63,185,80,.45); }
+  #pad .hot.dpad.on { fill:rgba(63,185,80,.5); stroke:#3fb950; }
+  #pad .hot.stick { stroke:rgba(88,166,255,.6); fill:rgba(88,166,255,.05); stroke-width:4; }
+  #pad .hot.mini { stroke-width:3; }
+  #pad .hot.unsupported { stroke:rgba(139,148,158,.55); stroke-width:2;
+                          stroke-dasharray:5 4; fill:rgba(139,148,158,.05); }
+  #pad .trig-bg { fill:rgba(255,255,255,.14); }
+  #pad .trig-fill.lt { fill:#58a6ff; }
+  #pad .trig-fill.rt { fill:#f85149; }
+  #pad .note { fill:#8b949e; font-size:13px; text-anchor:middle; }
   #curve { width:100%; height:210px; display:block; }
   .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; }
   .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px;
@@ -88,41 +72,42 @@ def make_html() -> str:
 <div class="cards">
   <div class="card">
     <h2>Controller</h2>
-    <div class="padwrap">
-      <img id="padimg" src="/controller.png" alt="Xbox controller"
-           onerror="this.style.display='none'; document.getElementById('padfallback').style.display='block';">
-      <svg id="padfallback" viewBox="0 0 520 340" style="display:none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="520" height="340" fill="#161b22"/>
-        <text x="260" y="170" fill="#8b949e" font-size="16" text-anchor="middle">Place controller.png in the project folder</text>
-      </svg>
-      <div id="ov" class="overlay">
-        <!-- shoulder buttons + analog triggers -->
-        <span class="holo shoulder" data-k="LB" style="clip-path:polygon(17.9% 3.08%, 18.5% 4.62%, 22.43% 1.54%, 27.09% 0.0%, 32.34% 0.17%, 34.37% 2.22%, 35.08% 1.2%, 34.61% 4.27%, 27.21% 5.13%, 19.57% 7.35%)" title="LB"></span>
-        <span class="holo shoulder" data-k="RB" style="clip-path:polygon(65.63% 1.03%, 66.11% 1.71%, 67.66% 0.17%, 72.91% 0.0%, 78.04% 1.88%, 82.34% 5.64%, 82.82% 3.76%, 82.34% 6.32%, 81.26% 4.96%, 80.19% 7.18%, 78.64% 7.35%, 72.79% 5.13%, 66.23% 4.44%)" title="RB"></span>
-        <span class="holo trig" id="ovLT" style="left:27.4%;top:1.2%;width:12%;height:1.8%" title="LT"><i style="background:#58a6ff"></i></span>
-        <span class="holo trig" id="ovRT" style="left:72.5%;top:1.2%;width:12%;height:1.8%" title="RT"><i style="background:#f85149"></i></span>
-        <!-- d-pad: four arms forming a cross -->
-        <div class="dpad-wrap" style="left:36.3%;top:53.3%">
-          <span class="holo dpad-arm up" data-k="DU"></span>
-          <span class="holo dpad-arm down" data-k="DD"></span>
-          <span class="holo dpad-arm left" data-k="DL"></span>
-          <span class="holo dpad-arm right" data-k="DR"></span>
-        </div>
-        <!-- face buttons -->
-        <span class="holo btn" data-k="A" style="left:75.66%;top:37.26%;--c:#3fb950" title="A"></span>
-        <span class="holo btn" data-k="B" style="left:82.46%;top:28.03%;--c:#f85149" title="B"></span>
-        <span class="holo btn" data-k="X" style="left:68.85%;top:27.52%;--c:#58a6ff" title="X"></span>
-        <span class="holo btn" data-k="Y" style="left:75.66%;top:18.12%;--c:#d29922" title="Y"></span>
-        <!-- sticks -->
-        <span class="holo stick" id="ovLS" style="left:24.34%;top:27.86%" title="Left stick"></span>
-        <span class="holo stick" id="ovRS" style="left:63.13%;top:49.40%" title="Right stick"></span>
-        <!-- center: view / menu / guide -->
-        <span class="holo mini" data-k="BACK" style="left:42.60%;top:27.18%" title="View (Back)"></span>
-        <span class="holo mini" data-k="START" style="left:57.28%;top:27.18%" title="Menu (Start)"></span>
-        <span class="holo unsupported guide" style="left:49.8%;top:13.3%;width:8.4%;height:14.4%" title="Guide/Xbox key — not exposed by XInputGetState"></span>
-        <span class="holo unsupported capture" style="left:49.5%;top:35.4%;width:5.4%;height:4.3%" title="Share/Capture — not exposed by XInputGetState"></span>
-      </div>
-    </div>
+    <svg id="pad" viewBox="0 0 838 585" xmlns="http://www.w3.org/2000/svg">
+      <image href="/controller.png" width="838" height="585"
+             onerror="this.parentNode.classList.add('noimg')"/>
+      <!-- analog triggers: bar above each shoulder -->
+      <rect class="trig-bg" x="205" y="4" width="50" height="7" rx="3"/>
+      <rect class="trig-fill lt" id="ltFill" x="205" y="4" width="0" height="7" rx="3"/>
+      <rect class="trig-bg" x="575" y="4" width="50" height="7" rx="3"/>
+      <rect class="trig-fill rt" id="rtFill" x="575" y="4" width="0" height="7" rx="3"/>
+      <!-- shoulder buttons: exact edge-detected outlines -->
+      <polygon class="hot shoulder" data-k="LB" points="150.0,18.0 155.0,27.0 188.0,9.0 227.0,0.0 271.0,1.0 288.0,13.0 294.0,7.0 290.0,25.0 228.0,30.0 164.0,43.0"/>
+      <polygon class="hot shoulder" data-k="RB" points="550.0,6.0 554.0,10.0 567.0,1.0 611.0,0.0 654.0,11.0 690.0,33.0 694.0,22.0 690.0,37.0 681.0,29.0 672.0,42.0 659.0,43.0 610.0,30.0 555.0,26.0"/>
+      <!-- d-pad: four arms measured from the image -->
+      <rect class="hot dpad" data-k="DU" x="288" y="278" width="32" height="28" rx="2"/>
+      <rect class="hot dpad" data-k="DD" x="288" y="320" width="32" height="33" rx="2"/>
+      <rect class="hot dpad" data-k="DL" x="250" y="305" width="38" height="16" rx="2"/>
+      <rect class="hot dpad" data-k="DR" x="320" y="305" width="35" height="16" rx="2"/>
+      <!-- face buttons (Hough centers) -->
+      <circle class="hot btn" data-k="A" cx="634" cy="218" r="31" style="--c:#3fb950"/>
+      <circle class="hot btn" data-k="B" cx="691" cy="164" r="30" style="--c:#f85149"/>
+      <circle class="hot btn" data-k="X" cx="577" cy="161" r="31" style="--c:#58a6ff"/>
+      <circle class="hot btn" data-k="Y" cx="634" cy="106" r="32" style="--c:#d29922"/>
+      <!-- sticks (moveable rings) -->
+      <g class="stick-holder" id="lsHolder" transform="translate(0,0)">
+        <circle class="hot stick" cx="204" cy="163" r="56"/>
+      </g>
+      <g class="stick-holder" id="rsHolder" transform="translate(0,0)">
+        <circle class="hot stick" cx="529" cy="289" r="54"/>
+      </g>
+      <!-- view / menu -->
+      <circle class="hot mini" data-k="BACK" cx="357" cy="159" r="17"/>
+      <circle class="hot mini" data-k="START" cx="480" cy="159" r="16"/>
+      <!-- unsupported (XInput does not expose these) -->
+      <circle class="hot unsupported" cx="417" cy="78" r="34"/>
+      <rect class="hot unsupported" x="393" y="195" width="45" height="25" rx="9"/>
+      <text class="note" x="300" y="575">Guide / Capture: not exposed by XInputGetState</text>
+    </svg>
   </div>
   <div class="card">
     <h2>Live signals</h2>
@@ -157,38 +142,20 @@ function drawPad(d){
   $('s-conn').textContent = d.connected?'OK':'OFFLINE';
   $('s-conn').style.color = d.connected?'#3fb950':'#f85149';
   if(!d.connected) return;
-  // face + dpad buttons via overlay hotspots
-  const hot = $('ov').querySelectorAll('[data-k]');
-  hot.forEach(el=>{
+  // SVG hotspots share the image's native coordinate system.
+  const MASK={A:0x1000,B:0x2000,X:0x4000,Y:0x8000,DU:0x1,DD:0x2,DL:0x4,DR:0x8,
+              LB:0x100,RB:0x200,BACK:0x20,START:0x10,L3:0x40,R3:0x80};
+  document.querySelectorAll('#pad [data-k]').forEach(el=>{
     const k=el.getAttribute('data-k');
-    let on=false;
-    if(k==='A') on=!!(d.buttons&4096);
-    else if(k==='B') on=!!(d.buttons&8192);
-    else if(k==='X') on=!!(d.buttons&16384);
-    else if(k==='Y') on=!!(d.buttons&32768);
-    else if(k==='DU') on=!!(d.buttons&1);
-    else if(k==='DD') on=!!(d.buttons&2);
-    else if(k==='DL') on=!!(d.buttons&4);
-    else if(k==='DR') on=!!(d.buttons&8);
-    else if(k==='LB') on=!!(d.buttons&0x100);
-    else if(k==='RB') on=!!(d.buttons&0x200);
-    else if(k==='BACK') on=!!(d.buttons&0x20);
-    else if(k==='START') on=!!(d.buttons&0x10);
-    else if(k==='L3') on=!!(d.buttons&0x40);
-    else if(k==='R3') on=!!(d.buttons&0x80);
-    el.classList.toggle('on', on);
+    el.classList.toggle('on', !!(d.buttons & (MASK[k]||0)));
   });
-  // sticks: nudge hotspot within a small radius
-  const place=(id,bx,by,x,y)=>{
-    const el=$(id);
-    el.style.left=(bx + x/32768*4.5)+'%';
-    el.style.top=(by - y/32768*4.5)+'%';
-  };
-  place('ovLS',24.2,27.4,d.ls_x,d.ls_y);
-  place('ovRS',63.1,48.9,d.rs_x,d.rs_y);
-  // triggers: fill bar width
-  $('ovLT').querySelector('i').style.width=(d.lt/255*100)+'%';
-  $('ovRT').querySelector('i').style.width=(d.rt/255*100)+'%';
+  // sticks: move the whole ring holder within the stick radius
+  const mv=(id,x,y)=>{ const el=$(id); if(el) el.setAttribute('transform',
+    `translate(${(x/32768*22).toFixed(1)},${(-y/32768*22).toFixed(1)})`); };
+  mv('lsHolder',d.ls_x,d.ls_y); mv('rsHolder',d.rs_x,d.rs_y);
+  // analog triggers: fill bar width (native px)
+  $('ltFill').setAttribute('width',(d.lt/255*50).toFixed(1));
+  $('rtFill').setAttribute('width',(d.rt/255*50).toFixed(1));
   const list=Object.keys(NAMES).filter(k=>d.buttons&k).map(k=>NAMES[k]);
   $('s-btn').textContent=list.length?list.join(' '):'—';
 }
