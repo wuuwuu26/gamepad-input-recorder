@@ -42,17 +42,19 @@ def make_html() -> str:
   .overlay { position:absolute; inset:0; pointer-events:none; }
   .holo { position:absolute; transform:translate(-50%,-50%); border-radius:50%;
           transition:none; }
-  .holo.btn { width:6.5%; aspect-ratio:1; display:flex; align-items:center;
-              justify-content:center; font-size:.85rem; font-weight:700;
-              color:#fff; border:2px solid transparent; background:transparent; }
-  .holo.btn.on { background:var(--c); border-color:#fff;
-                 box-shadow:0 0 14px var(--c), 0 0 4px #fff inset; }
-  .holo.stick { width:9%; aspect-ratio:1; border:2px solid rgba(88,166,255,.55);
-                background:rgba(88,166,255,.12); }
-  .holo.trig { width:14%; height:2.2%; border-radius:3px; background:#30363d;
+  .holo.btn { width:6.2%; aspect-ratio:1; border-radius:50%;
+              border:3px solid transparent; background:transparent; }
+  .holo.btn.on { border-color:var(--c); box-shadow:0 0 16px 3px var(--c),
+                 inset 0 0 8px var(--c); }
+  .holo.dpad { width:4%; height:2.6%; border-radius:2px; background:transparent;
+               border:2px solid transparent; }
+  .holo.dpad.on { border-color:#3fb950; background:rgba(63,185,80,.45);
+                  box-shadow:0 0 10px #3fb950; }
+  .holo.stick { width:9.5%; aspect-ratio:1; border:2px solid rgba(88,166,255,.5);
+                border-radius:50%; background:rgba(88,166,255,.08); }
+  .holo.trig { width:13%; height:2%; border-radius:3px; background:rgba(255,255,255,.12);
                border:1px solid #0a0c0f; }
   .holo.trig i { display:block; height:100%; width:0; border-radius:3px; }
-  .holo[class*="trig"]::after { content:""; }
   #curve { width:100%; height:210px; display:block; }
   .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; }
   .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px;
@@ -79,16 +81,16 @@ def make_html() -> str:
         <text x="260" y="170" fill="#8b949e" font-size="16" text-anchor="middle">Place controller.png in the project folder</text>
       </svg>
       <div id="ov" class="overlay">
-        <span class="holo" data-k="DU" style="left:38%;top:57%"></span>
-        <span class="holo" data-k="DD" style="left:38%;top:68%"></span>
-        <span class="holo" data-k="DL" style="left:33%;top:62%"></span>
-        <span class="holo" data-k="DR" style="left:43%;top:62%"></span>
-        <span class="holo btn" data-k="A" style="left:70%;top:52%;--c:#3fb950">A</span>
-        <span class="holo btn" data-k="B" style="left:76%;top:45%;--c:#f85149">B</span>
-        <span class="holo btn" data-k="X" style="left:66%;top:45%;--c:#58a6ff">X</span>
-        <span class="holo btn" data-k="Y" style="left:70%;top:38%;--c:#d29922">Y</span>
-        <span class="holo stick" id="ovLS" style="left:30%;top:42%"></span>
-        <span class="holo stick" id="ovRS" style="left:58%;top:55%"></span>
+        <span class="holo dpad" data-k="DU" style="left:37%;top:59%"></span>
+        <span class="holo dpad" data-k="DD" style="left:37%;top:65%"></span>
+        <span class="holo dpad" data-k="DL" style="left:34%;top:62%"></span>
+        <span class="holo dpad" data-k="DR" style="left:40%;top:62%"></span>
+        <span class="holo btn" data-k="A" style="left:69.5%;top:53%;--c:#3fb950"></span>
+        <span class="holo btn" data-k="B" style="left:74%;top:47%;--c:#f85149"></span>
+        <span class="holo btn" data-k="X" style="left:63%;top:46%;--c:#58a6ff"></span>
+        <span class="holo btn" data-k="Y" style="left:69%;top:39.5%;--c:#d29922"></span>
+        <span class="holo stick" id="ovLS" style="left:30%;top:42.5%"></span>
+        <span class="holo stick" id="ovRS" style="left:55%;top:56%"></span>
         <span class="holo trig" id="ovLT" style="left:30%;top:30%"><i style="background:#58a6ff"></i></span>
         <span class="holo trig" id="ovRT" style="left:70%;top:30%"><i style="background:#f85149"></i></span>
       </div>
@@ -112,7 +114,7 @@ def make_html() -> str:
   <div class="stat"><div class="k">Pressed</div><div class="v" id="s-btn">—</div></div>
   <div class="stat"><div class="k">Connection</div><div class="v" id="s-conn">—</div></div>
 </div>
-<p class="hint">Recording at 1000 Hz · dashboard rendered at ~30 Hz · data via SSE · no external libraries</p>
+<p class="hint">Recording at 1000 Hz · dashboard @ 60 Hz (TCP_NODELAY) · data via SSE · no external libraries</p>
 <script>
 const $=id=>document.getElementById(id);
 const cv=$('curve').getContext('2d');
@@ -216,13 +218,27 @@ class DashboardServer:
                     self.end_headers()
                     self.wfile.write(body)
                 elif self.path == "/controller.png" or self.path.startswith("/img/"):
-                    # Serve a locally placed controller image next to the package.
-                    name = "controller.png" if self.path == "/controller.png" else self.path[5:]
-                    candidates = [
-                        os.path.join(os.getcwd(), name),
-                        os.path.join(os.path.dirname(__file__), "..", "..", name),
-                    ]
-                    found = next((p for p in candidates if os.path.isfile(p)), None)
+                    # Serve a locally placed controller image. Auto-discovers any
+                    # webp/png/jpg in the work dir so the user can just drop it in.
+                    found = None
+                    if self.path == "/controller.png":
+                        for d in (os.getcwd(),
+                                  os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))):
+                            if not os.path.isdir(d):
+                                continue
+                            for fn in os.listdir(d):
+                                if fn.lower().startswith("controller.") or fn.lower().endswith((".webp", ".png", ".jpg", ".jpeg")):
+                                    cand = os.path.join(d, fn)
+                                    if os.path.isfile(cand):
+                                        found = cand
+                                        break
+                            if found:
+                                break
+                    else:
+                        name = os.path.basename(self.path[5:])
+                        cand = os.path.join(os.getcwd(), name)
+                        if os.path.isfile(cand):
+                            found = cand
                     if found is None:
                         self.send_error(404)
                     else:
