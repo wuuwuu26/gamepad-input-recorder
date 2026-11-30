@@ -84,10 +84,10 @@ def make_html() -> str:
       <polygon class="hot shoulder" data-k="LB" points="150.0,32.0 160.0,20.0 180.0,12.0 200.0,8.0 225.0,6.0 250.0,7.0 270.0,11.0 286.0,18.0 286.0,26.0 270.0,20.0 250.0,17.0 225.0,16.0 200.0,18.0 180.0,23.0 160.0,30.0 150.0,38.0"/>
       <polygon class="hot shoulder" data-k="RB" points="553.0,18.0 570.0,11.0 590.0,7.0 615.0,6.0 640.0,8.0 660.0,13.0 690.0,26.0 690.0,34.0 660.0,20.0 640.0,16.0 615.0,15.0 590.0,16.0 570.0,20.0 553.0,26.0"/>
       <!-- d-pad: four arms measured from the image -->
-      <rect class="hot dpad" data-k="DU" x="288" y="278" width="32" height="28" rx="2"/>
-      <rect class="hot dpad" data-k="DD" x="288" y="320" width="32" height="33" rx="2"/>
-      <rect class="hot dpad" data-k="DL" x="250" y="305" width="38" height="16" rx="2"/>
-      <rect class="hot dpad" data-k="DR" x="320" y="305" width="35" height="16" rx="2"/>
+      <rect class="hot dpad" data-k="DU" x="288.0" y="277.0" width="34.0" height="39.0" rx="2"/>
+      <rect class="hot dpad" data-k="DD" x="288.0" y="316.0" width="34.0" height="41.0" rx="2"/>
+      <rect class="hot dpad" data-k="DL" x="250.0" y="305.0" width="38.0" height="17.0" rx="2"/>
+      <rect class="hot dpad" data-k="DR" x="322.0" y="305.0" width="38.0" height="17.0" rx="2"/>
       <!-- face buttons (Hough centers) -->
       <circle class="hot btn" data-k="A" cx="634" cy="218" r="31" style="--c:#3fb950"/>
       <circle class="hot btn" data-k="B" cx="691" cy="164" r="30" style="--c:#f85149"/>
