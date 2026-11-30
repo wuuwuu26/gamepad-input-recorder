@@ -81,18 +81,18 @@ def make_html() -> str:
         <text x="260" y="170" fill="#8b949e" font-size="16" text-anchor="middle">Place controller.png in the project folder</text>
       </svg>
       <div id="ov" class="overlay">
-        <span class="holo dpad" data-k="DU" style="left:37%;top:59%"></span>
-        <span class="holo dpad" data-k="DD" style="left:37%;top:65%"></span>
-        <span class="holo dpad" data-k="DL" style="left:34%;top:62%"></span>
-        <span class="holo dpad" data-k="DR" style="left:40%;top:62%"></span>
-        <span class="holo btn" data-k="A" style="left:69.5%;top:53%;--c:#3fb950"></span>
-        <span class="holo btn" data-k="B" style="left:74%;top:47%;--c:#f85149"></span>
-        <span class="holo btn" data-k="X" style="left:63%;top:46%;--c:#58a6ff"></span>
-        <span class="holo btn" data-k="Y" style="left:69%;top:39.5%;--c:#d29922"></span>
-        <span class="holo stick" id="ovLS" style="left:30%;top:42.5%"></span>
-        <span class="holo stick" id="ovRS" style="left:55%;top:56%"></span>
-        <span class="holo trig" id="ovLT" style="left:30%;top:30%"><i style="background:#58a6ff"></i></span>
-        <span class="holo trig" id="ovRT" style="left:70%;top:30%"><i style="background:#f85149"></i></span>
+        <span class="holo dpad" data-k="DU" style="left:36.9%;top:45.5%"></span>
+        <span class="holo dpad" data-k="DD" style="left:36.9%;top:56%"></span>
+        <span class="holo dpad" data-k="DL" style="left:31.5%;top:50.8%"></span>
+        <span class="holo dpad" data-k="DR" style="left:42.3%;top:50.8%"></span>
+        <span class="holo btn" data-k="A" style="left:75.8%;top:37.3%;--c:#3fb950"></span>
+        <span class="holo btn" data-k="B" style="left:82.6%;top:28.5%;--c:#f85149"></span>
+        <span class="holo btn" data-k="X" style="left:68.9%;top:27.5%;--c:#58a6ff"></span>
+        <span class="holo btn" data-k="Y" style="left:75.5%;top:18%;--c:#d29922"></span>
+        <span class="holo stick" id="ovLS" style="left:24.2%;top:27.4%"></span>
+        <span class="holo stick" id="ovRS" style="left:63.1%;top:48.9%"></span>
+        <span class="holo trig" id="ovLT" style="left:26%;top:6%"><i style="background:#58a6ff"></i></span>
+        <span class="holo trig" id="ovRT" style="left:66%;top:6%"><i style="background:#f85149"></i></span>
       </div>
     </div>
   </div>
@@ -149,8 +149,8 @@ function drawPad(d){
     el.style.left=(bx + x/32768*4.5)+'%';
     el.style.top=(by - y/32768*4.5)+'%';
   };
-  place('ovLS',30,42,d.ls_x,d.ls_y);
-  place('ovRS',58,55,d.rs_x,d.rs_y);
+  place('ovLS',24.2,27.4,d.ls_x,d.ls_y);
+  place('ovRS',63.1,48.9,d.rs_x,d.rs_y);
   // triggers: fill bar width
   $('ovLT').querySelector('i').style.width=(d.lt/255*100)+'%';
   $('ovRT').querySelector('i').style.width=(d.rt/255*100)+'%';
@@ -222,18 +222,27 @@ class DashboardServer:
                     # webp/png/jpg in the work dir so the user can just drop it in.
                     found = None
                     if self.path == "/controller.png":
-                        for d in (os.getcwd(),
-                                  os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))):
-                            if not os.path.isdir(d):
-                                continue
-                            for fn in os.listdir(d):
-                                if fn.lower().startswith("controller.") or fn.lower().endswith((".webp", ".png", ".jpg", ".jpeg")):
-                                    cand = os.path.join(d, fn)
-                                    if os.path.isfile(cand):
-                                        found = cand
-                                        break
-                            if found:
+                        search_dirs = (os.getcwd(),
+                                       os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+                        # 1) prefer the exact cut-out we generated
+                        for d in search_dirs:
+                            cand = os.path.join(d, "controller.png")
+                            if os.path.isfile(cand):
+                                found = cand
                                 break
+                        # 2) fall back to any image the user dropped in
+                        if found is None:
+                            for d in search_dirs:
+                                if not os.path.isdir(d):
+                                    continue
+                                for fn in sorted(os.listdir(d)):
+                                    if fn.lower().endswith((".webp", ".png", ".jpg", ".jpeg")):
+                                        cand = os.path.join(d, fn)
+                                        if os.path.isfile(cand):
+                                            found = cand
+                                            break
+                                if found:
+                                    break
                     else:
                         name = os.path.basename(self.path[5:])
                         cand = os.path.join(os.getcwd(), name)
