@@ -48,10 +48,8 @@ def make_html() -> str:
                  inset 0 0 8px var(--c); }
   .holo.stick { width:9.5%; aspect-ratio:1; border:2px solid rgba(88,166,255,.5);
                 border-radius:50%; background:rgba(88,166,255,.08); }
-  .holo.shoulder { border:2px solid transparent; border-radius:50% / 60%;
-                   background:transparent; }
-  .holo.shoulder.on { border-color:#3fb950; background:rgba(63,185,80,.4);
-                      box-shadow:0 0 10px #3fb950; }
+  .holo.shoulder { inset:0; width:100%; height:100%; border:none; background:transparent; }
+  .holo.shoulder.on { background:rgba(63,185,80,.55); box-shadow:inset 0 0 12px #3fb950; }
   .holo.trig { width:14%; height:2%; border-radius:3px; background:rgba(255,255,255,.12);
                border:1px solid #0a0c0f; }
   .holo.trig i { display:block; height:100%; width:0; border-radius:3px; }
@@ -59,17 +57,19 @@ def make_html() -> str:
                border-radius:50%; background:transparent; }
   .holo.mini.on { border-color:#3fb950; background:rgba(63,185,80,.5);
                   box-shadow:0 0 10px #3fb950; }
-  .holo.unsupported { width:7%; aspect-ratio:1; border:2px dashed rgba(139,148,158,.5);
-                      border-radius:50%; background:rgba(139,148,158,.06); }
+  .holo.unsupported { border:2px dashed rgba(139,148,158,.6);
+                      background:rgba(139,148,158,.08); }
+  .holo.unsupported.guide { border-radius:50%; }        /* Xbox logo = circle */
+  .holo.unsupported.capture { border-radius:22%/40%; }  /* share key = rounded rect */
   /* d-pad: a real cross made of four arms */
   .dpad-wrap { position:absolute; width:10.5%; aspect-ratio:1; transform:translate(-50%,-50%); }
   .holo.dpad-arm { position:absolute; border:2px solid transparent; background:transparent; }
   .holo.dpad-arm.on { background:rgba(63,185,80,.55); border-color:#3fb950;
                       box-shadow:0 0 8px #3fb950; }
-  .dpad-arm.up    { left:32%; top:0;   width:36%; height:38%; border-radius:3px 3px 0 0; }
-  .dpad-arm.down  { left:32%; top:62%; width:36%; height:38%; border-radius:0 0 3px 3px; }
-  .dpad-arm.left  { left:0;   top:32%; width:38%; height:36%; border-radius:3px 0 0 3px; }
-  .dpad-arm.right { left:62%; top:32%; width:38%; height:36%; border-radius:0 3px 3px 0; }
+  .dpad-arm.up    { left:34%; top:0;   width:32%; height:39%; border-radius:2px 2px 0 0; }
+  .dpad-arm.down  { left:34%; top:61%; width:32%; height:39%; border-radius:0 0 2px 2px; }
+  .dpad-arm.left  { left:0;   top:34%; width:39%; height:32%; border-radius:2px 0 0 2px; }
+  .dpad-arm.right { left:61%; top:34%; width:39%; height:32%; border-radius:0 2px 2px 0; }
   #curve { width:100%; height:210px; display:block; }
   .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; }
   .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px;
@@ -97,12 +97,12 @@ def make_html() -> str:
       </svg>
       <div id="ov" class="overlay">
         <!-- shoulder buttons + analog triggers -->
-        <span class="holo shoulder" data-k="LB" style="left:27.4%;top:3.6%;width:13.5%;height:5.4%" title="LB"></span>
-        <span class="holo shoulder" data-k="RB" style="left:72.5%;top:3.6%;width:13%;height:5.4%" title="RB"></span>
+        <span class="holo shoulder" data-k="LB" style="clip-path:polygon(17.9% 3.08%, 18.5% 4.62%, 22.43% 1.54%, 27.09% 0.0%, 32.34% 0.17%, 34.37% 2.22%, 35.08% 1.2%, 34.61% 4.27%, 27.21% 5.13%, 19.57% 7.35%)" title="LB"></span>
+        <span class="holo shoulder" data-k="RB" style="clip-path:polygon(65.63% 1.03%, 66.11% 1.71%, 67.66% 0.17%, 72.91% 0.0%, 78.04% 1.88%, 82.34% 5.64%, 82.82% 3.76%, 82.34% 6.32%, 81.26% 4.96%, 80.19% 7.18%, 78.64% 7.35%, 72.79% 5.13%, 66.23% 4.44%)" title="RB"></span>
         <span class="holo trig" id="ovLT" style="left:27.4%;top:1.2%;width:12%;height:1.8%" title="LT"><i style="background:#58a6ff"></i></span>
         <span class="holo trig" id="ovRT" style="left:72.5%;top:1.2%;width:12%;height:1.8%" title="RT"><i style="background:#f85149"></i></span>
         <!-- d-pad: four arms forming a cross -->
-        <div class="dpad-wrap" style="left:36.52%;top:50.94%">
+        <div class="dpad-wrap" style="left:36.3%;top:53.3%">
           <span class="holo dpad-arm up" data-k="DU"></span>
           <span class="holo dpad-arm down" data-k="DD"></span>
           <span class="holo dpad-arm left" data-k="DL"></span>
@@ -119,8 +119,8 @@ def make_html() -> str:
         <!-- center: view / menu / guide -->
         <span class="holo mini" data-k="BACK" style="left:42.60%;top:27.18%" title="View (Back)"></span>
         <span class="holo mini" data-k="START" style="left:57.28%;top:27.18%" title="Menu (Start)"></span>
-        <span class="holo unsupported" style="left:49.93%;top:15.52%;width:8%" title="Guide/Xbox key — not exposed by XInputGetState"></span>
-        <span class="holo unsupported" style="left:49.78%;top:35.15%;width:6.5%" title="Share/Capture — not exposed by XInputGetState"></span>
+        <span class="holo unsupported guide" style="left:49.8%;top:13.3%;width:8.4%;height:14.4%" title="Guide/Xbox key — not exposed by XInputGetState"></span>
+        <span class="holo unsupported capture" style="left:49.5%;top:35.4%;width:5.4%;height:4.3%" title="Share/Capture — not exposed by XInputGetState"></span>
       </div>
     </div>
   </div>
