@@ -38,6 +38,7 @@ class ControllerRecorder:
         self._queue: queue.Queue = queue.Queue(maxsize=_QUEUE_CAPACITY)
         self._subscribers: list = []
         self.dropped_publishes = 0
+        self.sample_count = 0
         self._dropped_lock = threading.Lock()
         self.session: Session | None = None
 
@@ -87,6 +88,7 @@ class ControllerRecorder:
             "rs_x": sample.rs_x,
             "rs_y": sample.rs_y,
             "connected": sample.connected,
+            "sample_count": self.sample_count,
         }
         for sink in self._subscribers:
             try:
@@ -113,6 +115,7 @@ class ControllerRecorder:
             raw = self.source.poll()
             ts = time.perf_counter_ns() // 1000
             sample = replace(raw, timestamp_us=ts)
+            self.sample_count += 1
             try:
                 self._queue.put_nowait(sample)
             except queue.Full:

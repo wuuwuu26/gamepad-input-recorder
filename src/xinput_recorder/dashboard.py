@@ -13,66 +13,209 @@ def format_sse(data: dict) -> str:
 
 
 def make_html() -> str:
-    return """<!DOCTYPE html>
+    return r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>XInput Recorder — Live</title>
 <style>
-  body { background:#111; color:#eee; font-family:ui-monospace,Menlo,Consolas,monospace;
-         margin:0; padding:12px; }
-  h1 { font-size:1rem; margin:0 0 8px; color:#8cf; }
-  canvas { background:#1a1a1a; border:1px solid #333; border-radius:6px; }
-  .row { display:flex; flex-wrap:wrap; gap:12px; }
-  .stat { color:#8f8; }
-  .muted { color:#999; }
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --txt:#e6edf3;
+          --dim:#8b949e; --a:#3fb950; --b:#f85149; --x:#58a6ff; --y:#d29922; }
+  * { box-sizing:border-box; }
+  body { background:var(--bg); color:var(--txt); margin:0; padding:18px;
+         font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { display:flex; align-items:baseline; gap:14px; margin-bottom:14px; flex-wrap:wrap; }
+  h1 { font-size:1.05rem; margin:0; font-weight:600; letter-spacing:.3px; }
+  .live { color:var(--a); font-size:.75rem; display:inline-flex; align-items:center; gap:6px; }
+  .live::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--a);
+                  box-shadow:0 0 8px var(--a); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .cards { display:grid; grid-template-columns:minmax(380px,1fr) minmax(380px,1fr); gap:16px; }
+  @media(max-width:840px){ .cards { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:1px;
+             color:var(--dim); margin:0 0 10px; font-weight:600; }
+  #pad { width:100%; height:auto; display:block; }
+  #curve { width:100%; height:210px; display:block; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px;
+          padding:10px 12px; }
+  .stat .k { font-size:.68rem; color:var(--dim); text-transform:uppercase; letter-spacing:.6px; }
+  .stat .v { font-size:1.15rem; font-variant-numeric:tabular-nums; margin-top:3px; }
+  .hint { color:var(--dim); font-size:.75rem; margin-top:14px; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:.72rem; color:var(--dim); margin-top:8px; }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
 </style></head><body>
-<h1>XInput Recorder — Live</h1>
-<div class="row">
-  <canvas id="pad" width="420" height="260"></canvas>
-  <div><canvas id="curve" width="420" height="260"></canvas></div>
+<header>
+  <h1>XInput Recorder</h1>
+  <span class="live" id="live">LIVE</span>
+  <span class="hint" id="conn">waiting for controller…</span>
+</header>
+<div class="cards">
+  <div class="card">
+    <h2>Controller</h2>
+    <svg id="pad" viewBox="0 0 520 340" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3a4048"/><stop offset="1" stop-color="#1c2026"/>
+        </linearGradient>
+        <radialGradient id="grip" cx="50%" cy="30%">
+          <stop offset="0" stop-color="#333a43"/><stop offset="1" stop-color="#14181d"/>
+        </radialGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <!-- grips + body -->
+      <path d="M150 70 C90 70 70 120 66 190 C62 250 78 300 118 306 C150 310 172 276 186 232 L334 232
+               C348 276 370 310 402 306 C442 300 458 250 454 190 C450 120 430 70 370 70 Z"
+            fill="url(#body)" stroke="#0a0c0f" stroke-width="2"/>
+      <path d="M150 70 C110 78 92 130 92 196 C92 250 104 286 130 292 C152 296 168 268 178 228 Z"
+            fill="url(#grip)" opacity=".6"/>
+      <path d="M370 70 C410 78 428 130 428 196 C428 250 416 286 390 292 C368 296 352 268 342 228 Z"
+            fill="url(#grip)" opacity=".6"/>
+      <!-- shoulder buttons -->
+      <path id="LB" d="M150 70 C120 72 100 86 88 104 L120 116 C132 98 146 90 160 88 Z"
+            fill="#2b3138" stroke="#0a0c0f"/>
+      <path id="RB" d="M370 70 C400 72 420 86 432 104 L400 116 C388 98 374 90 360 88 Z"
+            fill="#2b3138" stroke="#0a0c0f"/>
+      <text x="104" y="66" fill="#8b949e" font-size="11">LB</text>
+      <text x="404" y="66" fill="#8b949e" font-size="11">RB</text>
+      <!-- d-pad (lower-left) -->
+      <g id="dpad" fill="#2b3138" stroke="#0a0c0f">
+        <path id="DU" d="M132 206 h20 v20 h20 v20 h-20 v20 h-20 v-20 h-20 v-20 h20 z"/>
+      </g>
+      <!-- face buttons (upper-right diamond) -->
+      <g font-family="sans-serif" font-weight="700" font-size="15" text-anchor="middle">
+        <circle id="BY" cx="390" cy="132" r="19" fill="#2b3138" stroke="#0a0c0f"/>
+        <text id="TY" x="390" y="137" fill="#d29922">Y</text>
+        <circle id="BX" cx="425" cy="167" r="19" fill="#2b3138" stroke="#0a0c0f"/>
+        <text id="TX" x="425" y="172" fill="#58a6ff">X</text>
+        <circle id="BA" cx="390" cy="202" r="19" fill="#2b3138" stroke="#0a0c0f"/>
+        <text id="TA" x="390" y="207" fill="#3fb950">A</text>
+        <circle id="BB" cx="355" cy="167" r="19" fill="#2b3138" stroke="#0a0c0f"/>
+        <text id="TB" x="355" y="172" fill="#f85149">B</text>
+      </g>
+      <!-- sticks (left upper, right lower) -->
+      <g>
+        <circle cx="180" cy="150" r="42" fill="#15191e" stroke="#0a0c0f" stroke-width="2"/>
+        <circle cx="300" cy="236" r="42" fill="#15191e" stroke="#0a0c0f" stroke-width="2"/>
+        <g id="LS"><circle cx="180" cy="150" r="22" fill="#3a424c" stroke="#0a0c0f" stroke-width="2"/>
+          <circle cx="180" cy="150" r="9" fill="#22272e"/></g>
+        <g id="RS"><circle cx="300" cy="236" r="22" fill="#3a424c" stroke="#0a0c0f" stroke-width="2"/>
+          <circle cx="300" cy="236" r="9" fill="#22272e"/></g>
+      </g>
+      <!-- center buttons -->
+      <rect id="BACK" x="212" y="126" width="26" height="14" rx="7" fill="#2b3138"/>
+      <rect id="START" x="282" y="126" width="26" height="14" rx="7" fill="#2b3138"/>
+      <circle id="XBOX" cx="260" cy="158" r="15" fill="#1b3a24" stroke="#3fb950" stroke-width="1.5"/>
+      <text x="260" y="163" fill="#3fb950" font-size="11" text-anchor="middle" font-weight="700">X</text>
+      <!-- triggers -->
+      <g>
+        <rect x="150" y="34" width="70" height="12" rx="6" fill="#2b3138"/>
+        <rect id="LTbar" x="150" y="34" width="0" height="12" rx="6" fill="#58a6ff"/>
+        <rect x="300" y="34" width="70" height="12" rx="6" fill="#2b3138"/>
+        <rect id="RTbar" x="300" y="34" width="0" height="12" rx="6" fill="#f85149"/>
+        <text x="185" y="28" fill="#8b949e" font-size="10" text-anchor="middle">LT</text>
+        <text x="335" y="28" fill="#8b949e" font-size="10" text-anchor="middle">RT</text>
+      </g>
+    </svg>
+  </div>
+  <div class="card">
+    <h2>Live signals</h2>
+    <canvas id="curve" width="560" height="210"></canvas>
+    <div class="legend">
+      <span><i style="background:#3fb950"></i>A</span>
+      <span><i style="background:#58a6ff"></i>LT</span>
+      <span><i style="background:#f85149"></i>RT</span>
+      <span><i style="background:#d29922"></i>LS-X</span>
+      <span><i style="background:#bc8cff"></i>RS-X</span>
+    </div>
+  </div>
 </div>
-<p class="stat" id="stat">waiting for data…</p>
-<p class="muted">Events via /events · recorder samples at full rate, view @30 Hz</p>
+<div class="stats">
+  <div class="stat"><div class="k">Sample rate</div><div class="v" id="s-rate">— Hz</div></div>
+  <div class="stat"><div class="k">Samples</div><div class="v" id="s-count">0</div></div>
+  <div class="stat"><div class="k">Pressed</div><div class="v" id="s-btn">—</div></div>
+  <div class="stat"><div class="k">Connection</div><div class="v" id="s-conn">—</div></div>
+</div>
+<p class="hint">Recording at 1000 Hz · dashboard rendered at ~30 Hz · data via SSE · no external libraries</p>
 <script>
-const BTN = {0x1:'↑',0x2:'↓',0x4:'←',0x8:'→',0x10:'START',0x20:'BACK',
- 0x40:'L3',0x80:'R3',0x100:'LB',0x200:'RB',0x1000:'A',0x2000:'B',
- 0x4000:'X',0x8000:'Y'};
-const pad = document.getElementById('pad').getContext('2d');
-const cv = document.getElementById('curve').getContext('2d');
-const stat = document.getElementById('stat');
-let hist = [];
+const $=id=>document.getElementById(id);
+const cv=$('curve').getContext('2d');
+const N=140;
+const hist={a:[],lt:[],rt:[],lsx:[],rsx:[]};
+const BTN={1:['DU','dpad'],2:['DD','dpad'],4:['DL','dpad'],8:['DR','dpad'],
+  16:['START','START'],32:['BACK','BACK'],64:['L3','L3'],128:['R3','R3'],
+  256:['LB','LB'],512:['RB','RB'],4096:['BA','A'],8192:['BB','B'],
+  16384:['BX','X'],32768:['BY','Y']};
+const FACE={BA:'A',BB:'B',BX:'X',BY:'Y'};
+let lastCount=0,lastT=performance.now(),rate=0;
+function light(id,on,color){
+  const el=$(id); if(!el) return;
+  if(id in FACE){ el.setAttribute('fill',on?color:'#2b3138');
+    el.setAttribute('filter',on?'url(#glow)':''); }
+  else if(id==='LB'||id==='RB'||id==='BACK'||id==='START'){
+    el.setAttribute('fill',on?'#3fb950':'#2b3138'); }
+}
 function drawPad(d){
-  pad.clearRect(0,0,420,260);
-  if(!d.connected){ pad.fillStyle='#f66'; pad.fillText('CONTROLLER DISCONNECTED',20,30); return; }
+  $('conn').textContent = d.connected?'Controller connected':'Controller disconnected';
+  $('s-conn').textContent = d.connected?'OK':'OFFLINE';
+  $('s-conn').style.color = d.connected?'#3fb950':'#f85149';
+  if(!d.connected) return;
   // sticks
-  const sticks=[['L',210-d.ls_x/32768*60,110-d.ls_y/32768*60,'#8cf'],
-                ['R',290-d.rs_x/32768*60,150-d.rs_y/32768*60,'#fc8']];
-  for(const [n,x,y,c] of sticks){
-    pad.strokeStyle='#444'; pad.beginPath(); pad.arc(x<210?150:290,x<210?110:150,60,0,7); pad.stroke();
-    pad.fillStyle=c; pad.beginPath(); pad.arc(x,y,9,0,7); pad.fill();
-    pad.fillText(n,x+10,y-10);
-  }
+  const lx=180+d.ls_x/32768*22, ly=150-d.ls_y/32768*22;
+  const rx=300+d.rs_x/32768*22, ry=236-d.rs_y/32768*22;
+  $('LS').setAttribute('transform',`translate(${lx-180},${ly-150})`);
+  $('RS').setAttribute('transform',`translate(${rx-300},${ry-236})`);
   // triggers
-  pad.fillStyle='#888'; pad.fillText('LT',20,200); pad.fillText('RT',20,230);
-  pad.fillStyle='#444'; pad.fillRect(50,190,120,12); pad.fillRect(50,220,120,12);
-  pad.fillStyle='#6c6'; pad.fillRect(50,190,120*d.lt/255,12); pad.fillRect(50,220,120*d.rt/255,12);
+  $('LTbar').setAttribute('width',70*d.lt/255);
+  $('RTbar').setAttribute('width',70*d.rt/255);
   // buttons
-  const labels = Object.keys(BTN).map(Number).filter(k=>d.buttons & k).map(k=>BTN[k]);
-  pad.fillStyle='#ffd54f'; pad.font='18px monospace'; pad.fillText(labels.join(' ')||'—',20,40);
+  const down=[];
+  for(const k in BTN){ if(d.buttons & k){ const [el]=BTN[k]; down.push(el); } }
+  const colors={BA:'#3fb950',BB:'#f85149',BX:'#58a6ff',BY:'#d29922'};
+  ['BA','BB','BX','BY'].forEach(el=>light(el,down.includes(el),colors[el]));
+  ['LB','RB','START','BACK'].forEach(el=>light(el,down.includes(el)));
+  // dpad: rebuild highlight by switching fill on the whole dpad paths
+  $('DU').setAttribute('fill',down.includes('DU')?'#3fb950':'#2b3138');
+  // pressed readout
+  const names={1:'↑',2:'↓',4:'←',8:'→',16:'START',32:'BACK',64:'L3',128:'R3',
+    256:'LB',512:'RB',4096:'A',8192:'B',16384:'X',32768:'Y'};
+  const list=Object.keys(names).filter(k=>d.buttons&k).map(k=>names[k]);
+  $('s-btn').textContent=list.length?list.join(' '):'—';
 }
 function drawCurve(){
-  cv.clearRect(0,0,420,260); cv.strokeStyle='#8cf'; cv.beginPath();
-  hist.forEach((h,i)=>{ const x=i/Math.max(1,hist.length-1)*420, y=200-h*160/255;
-    i?cv.lineTo(x,y):cv.moveTo(x,y); }); cv.stroke();
-  cv.fillStyle='#999'; cv.fillText('A hold (last ~120 frames)',10,20);
+  const W=560,H=210; cv.clearRect(0,0,W,H);
+  cv.strokeStyle='#30363d'; cv.lineWidth=1;
+  for(let i=1;i<4;i++){ cv.beginPath(); cv.moveTo(0,i*H/4); cv.lineTo(W,i*H/4); cv.stroke(); }
+  const series=[['a','#3fb950'],['lt','#58a6ff'],['rt','#f85149'],
+                ['lsx','#d29922'],['rsx','#bc8cff']];
+  series.forEach(([key,color])=>{
+    const arr=hist[key]; if(arr.length<2) return;
+    cv.strokeStyle=color; cv.lineWidth=1.6; cv.beginPath();
+    arr.forEach((v,i)=>{ const x=i/(N-1)*W, y=H-6-(v+1)/2*(H-16);
+      i?cv.lineTo(x,y):cv.moveTo(x,y); }); cv.stroke();
+  });
 }
-const es = new EventSource('/events');
-es.onmessage = e => {
-  const d = JSON.parse(e.data);
-  drawPad(d); hist.push(d.buttons & 0x1000 ? 255 : 0); if(hist.length>120) hist.shift();
-  drawCurve(); stat.textContent = 'buttons=0x'+(d.buttons>>>0).toString(16)+
-    ' LT='+d.lt+' RT='+d.rt+' LS='+d.ls_x+','+d.ls_y+' RS='+d.rs_x+','+d.rs_y;
+const es=new EventSource('/events');
+es.onmessage=e=>{
+  const d=JSON.parse(e.data);
+  drawPad(d);
+  hist.a.push(d.buttons&4096?1:-1);
+  hist.lt.push(d.lt/255*2-1); hist.rt.push(d.rt/255*2-1);
+  hist.lsx.push(d.ls_x/32768); hist.rsx.push(d.rs_x/32768);
+  for(const k in hist){ if(hist[k].length>N) hist[k].shift(); }
+  drawCurve();
+  // real sample-rate from the recorder's own counter
+  const now=performance.now();
+  if(d.sample_count!=null){
+    const dc=d.sample_count-lastCount, dt=(now-lastT)/1000;
+    if(dt>0.1){ rate=rate*0.7+(dc/dt)*0.3; lastCount=d.sample_count; lastT=now; }
+    $('s-rate').textContent=Math.round(rate)+' Hz';
+  }
+  $('s-count').textContent=d.sample_count??'—';
 };
-es.onerror = () => { stat.textContent = 'stream disconnected (reconnecting…)'; };
+es.onerror=()=>{ $('live').textContent='RECONNECTING'; $('live').style.color='#f85149'; };
+es.onopen=()=>{ $('live').textContent='LIVE'; $('live').style.color='#3fb950'; };
 </script></body></html>"""
 
 
