@@ -13,7 +13,7 @@ from .models import CSV_COLUMNS, Sample, Session, load_csv
 
 _SENTINEL = object()
 _QUEUE_CAPACITY = 10000
-_PUBLISH_HZ = 30
+_PUBLISH_HZ = 60
 
 
 class ControllerRecorder:

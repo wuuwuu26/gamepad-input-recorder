@@ -1,7 +1,10 @@
 """SSE web dashboard backed only by the Python standard library."""
 
 import json
+import mimetypes
+import os
 import queue
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -34,7 +37,22 @@ def make_html() -> str:
   .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
   .card h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:1px;
              color:var(--dim); margin:0 0 10px; font-weight:600; }
-  #pad { width:100%; height:auto; display:block; }
+  .padwrap { position:relative; width:100%; max-width:560px; margin:0 auto; }
+  #padimg, #padfallback { width:100%; height:auto; display:block; border-radius:8px; }
+  .overlay { position:absolute; inset:0; pointer-events:none; }
+  .holo { position:absolute; transform:translate(-50%,-50%); border-radius:50%;
+          transition:none; }
+  .holo.btn { width:6.5%; aspect-ratio:1; display:flex; align-items:center;
+              justify-content:center; font-size:.85rem; font-weight:700;
+              color:#fff; border:2px solid transparent; background:transparent; }
+  .holo.btn.on { background:var(--c); border-color:#fff;
+                 box-shadow:0 0 14px var(--c), 0 0 4px #fff inset; }
+  .holo.stick { width:9%; aspect-ratio:1; border:2px solid rgba(88,166,255,.55);
+                background:rgba(88,166,255,.12); }
+  .holo.trig { width:14%; height:2.2%; border-radius:3px; background:#30363d;
+               border:1px solid #0a0c0f; }
+  .holo.trig i { display:block; height:100%; width:0; border-radius:3px; }
+  .holo[class*="trig"]::after { content:""; }
   #curve { width:100%; height:210px; display:block; }
   .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; }
   .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px;
@@ -53,71 +71,28 @@ def make_html() -> str:
 <div class="cards">
   <div class="card">
     <h2>Controller</h2>
-    <svg id="pad" viewBox="0 0 520 340" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#3a4048"/><stop offset="1" stop-color="#1c2026"/>
-        </linearGradient>
-        <radialGradient id="grip" cx="50%" cy="30%">
-          <stop offset="0" stop-color="#333a43"/><stop offset="1" stop-color="#14181d"/>
-        </radialGradient>
-        <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/>
-          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      </defs>
-      <!-- grips + body -->
-      <path d="M150 70 C90 70 70 120 66 190 C62 250 78 300 118 306 C150 310 172 276 186 232 L334 232
-               C348 276 370 310 402 306 C442 300 458 250 454 190 C450 120 430 70 370 70 Z"
-            fill="url(#body)" stroke="#0a0c0f" stroke-width="2"/>
-      <path d="M150 70 C110 78 92 130 92 196 C92 250 104 286 130 292 C152 296 168 268 178 228 Z"
-            fill="url(#grip)" opacity=".6"/>
-      <path d="M370 70 C410 78 428 130 428 196 C428 250 416 286 390 292 C368 296 352 268 342 228 Z"
-            fill="url(#grip)" opacity=".6"/>
-      <!-- shoulder buttons -->
-      <path id="LB" d="M150 70 C120 72 100 86 88 104 L120 116 C132 98 146 90 160 88 Z"
-            fill="#2b3138" stroke="#0a0c0f"/>
-      <path id="RB" d="M370 70 C400 72 420 86 432 104 L400 116 C388 98 374 90 360 88 Z"
-            fill="#2b3138" stroke="#0a0c0f"/>
-      <text x="104" y="66" fill="#8b949e" font-size="11">LB</text>
-      <text x="404" y="66" fill="#8b949e" font-size="11">RB</text>
-      <!-- d-pad (lower-left) -->
-      <g id="dpad" fill="#2b3138" stroke="#0a0c0f">
-        <path id="DU" d="M132 206 h20 v20 h20 v20 h-20 v20 h-20 v-20 h-20 v-20 h20 z"/>
-      </g>
-      <!-- face buttons (upper-right diamond) -->
-      <g font-family="sans-serif" font-weight="700" font-size="15" text-anchor="middle">
-        <circle id="BY" cx="390" cy="132" r="19" fill="#2b3138" stroke="#0a0c0f"/>
-        <text id="TY" x="390" y="137" fill="#d29922">Y</text>
-        <circle id="BX" cx="425" cy="167" r="19" fill="#2b3138" stroke="#0a0c0f"/>
-        <text id="TX" x="425" y="172" fill="#58a6ff">X</text>
-        <circle id="BA" cx="390" cy="202" r="19" fill="#2b3138" stroke="#0a0c0f"/>
-        <text id="TA" x="390" y="207" fill="#3fb950">A</text>
-        <circle id="BB" cx="355" cy="167" r="19" fill="#2b3138" stroke="#0a0c0f"/>
-        <text id="TB" x="355" y="172" fill="#f85149">B</text>
-      </g>
-      <!-- sticks (left upper, right lower) -->
-      <g>
-        <circle cx="180" cy="150" r="42" fill="#15191e" stroke="#0a0c0f" stroke-width="2"/>
-        <circle cx="300" cy="236" r="42" fill="#15191e" stroke="#0a0c0f" stroke-width="2"/>
-        <g id="LS"><circle cx="180" cy="150" r="22" fill="#3a424c" stroke="#0a0c0f" stroke-width="2"/>
-          <circle cx="180" cy="150" r="9" fill="#22272e"/></g>
-        <g id="RS"><circle cx="300" cy="236" r="22" fill="#3a424c" stroke="#0a0c0f" stroke-width="2"/>
-          <circle cx="300" cy="236" r="9" fill="#22272e"/></g>
-      </g>
-      <!-- center buttons -->
-      <rect id="BACK" x="212" y="126" width="26" height="14" rx="7" fill="#2b3138"/>
-      <rect id="START" x="282" y="126" width="26" height="14" rx="7" fill="#2b3138"/>
-      <circle id="XBOX" cx="260" cy="158" r="15" fill="#1b3a24" stroke="#3fb950" stroke-width="1.5"/>
-      <text x="260" y="163" fill="#3fb950" font-size="11" text-anchor="middle" font-weight="700">X</text>
-      <!-- triggers -->
-      <g>
-        <rect x="150" y="34" width="70" height="12" rx="6" fill="#2b3138"/>
-        <rect id="LTbar" x="150" y="34" width="0" height="12" rx="6" fill="#58a6ff"/>
-        <rect x="300" y="34" width="70" height="12" rx="6" fill="#2b3138"/>
-        <rect id="RTbar" x="300" y="34" width="0" height="12" rx="6" fill="#f85149"/>
-        <text x="185" y="28" fill="#8b949e" font-size="10" text-anchor="middle">LT</text>
-        <text x="335" y="28" fill="#8b949e" font-size="10" text-anchor="middle">RT</text>
-      </g>
-    </svg>
+    <div class="padwrap">
+      <img id="padimg" src="/controller.png" alt="Xbox controller"
+           onerror="this.style.display='none'; document.getElementById('padfallback').style.display='block';">
+      <svg id="padfallback" viewBox="0 0 520 340" style="display:none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="520" height="340" fill="#161b22"/>
+        <text x="260" y="170" fill="#8b949e" font-size="16" text-anchor="middle">Place controller.png in the project folder</text>
+      </svg>
+      <div id="ov" class="overlay">
+        <span class="holo" data-k="DU" style="left:38%;top:57%"></span>
+        <span class="holo" data-k="DD" style="left:38%;top:68%"></span>
+        <span class="holo" data-k="DL" style="left:33%;top:62%"></span>
+        <span class="holo" data-k="DR" style="left:43%;top:62%"></span>
+        <span class="holo btn" data-k="A" style="left:70%;top:52%;--c:#3fb950">A</span>
+        <span class="holo btn" data-k="B" style="left:76%;top:45%;--c:#f85149">B</span>
+        <span class="holo btn" data-k="X" style="left:66%;top:45%;--c:#58a6ff">X</span>
+        <span class="holo btn" data-k="Y" style="left:70%;top:38%;--c:#d29922">Y</span>
+        <span class="holo stick" id="ovLS" style="left:30%;top:42%"></span>
+        <span class="holo stick" id="ovRS" style="left:58%;top:55%"></span>
+        <span class="holo trig" id="ovLT" style="left:30%;top:30%"><i style="background:#58a6ff"></i></span>
+        <span class="holo trig" id="ovRT" style="left:70%;top:30%"><i style="background:#f85149"></i></span>
+      </div>
+    </div>
   </div>
   <div class="card">
     <h2>Live signals</h2>
@@ -143,44 +118,41 @@ const $=id=>document.getElementById(id);
 const cv=$('curve').getContext('2d');
 const N=140;
 const hist={a:[],lt:[],rt:[],lsx:[],rsx:[]};
-const BTN={1:['DU','dpad'],2:['DD','dpad'],4:['DL','dpad'],8:['DR','dpad'],
-  16:['START','START'],32:['BACK','BACK'],64:['L3','L3'],128:['R3','R3'],
-  256:['LB','LB'],512:['RB','RB'],4096:['BA','A'],8192:['BB','B'],
-  16384:['BX','X'],32768:['BY','Y']};
-const FACE={BA:'A',BB:'B',BX:'X',BY:'Y'};
+const NAMES={1:'↑',2:'↓',4:'←',8:'→',16:'START',32:'BACK',64:'L3',128:'R3',
+  256:'LB',512:'RB',4096:'A',8192:'B',16384:'X',32768:'Y'};
 let lastCount=0,lastT=performance.now(),rate=0;
-function light(id,on,color){
-  const el=$(id); if(!el) return;
-  if(id in FACE){ el.setAttribute('fill',on?color:'#2b3138');
-    el.setAttribute('filter',on?'url(#glow)':''); }
-  else if(id==='LB'||id==='RB'||id==='BACK'||id==='START'){
-    el.setAttribute('fill',on?'#3fb950':'#2b3138'); }
-}
 function drawPad(d){
   $('conn').textContent = d.connected?'Controller connected':'Controller disconnected';
   $('s-conn').textContent = d.connected?'OK':'OFFLINE';
   $('s-conn').style.color = d.connected?'#3fb950':'#f85149';
   if(!d.connected) return;
-  // sticks
-  const lx=180+d.ls_x/32768*22, ly=150-d.ls_y/32768*22;
-  const rx=300+d.rs_x/32768*22, ry=236-d.rs_y/32768*22;
-  $('LS').setAttribute('transform',`translate(${lx-180},${ly-150})`);
-  $('RS').setAttribute('transform',`translate(${rx-300},${ry-236})`);
-  // triggers
-  $('LTbar').setAttribute('width',70*d.lt/255);
-  $('RTbar').setAttribute('width',70*d.rt/255);
-  // buttons
-  const down=[];
-  for(const k in BTN){ if(d.buttons & k){ const [el]=BTN[k]; down.push(el); } }
-  const colors={BA:'#3fb950',BB:'#f85149',BX:'#58a6ff',BY:'#d29922'};
-  ['BA','BB','BX','BY'].forEach(el=>light(el,down.includes(el),colors[el]));
-  ['LB','RB','START','BACK'].forEach(el=>light(el,down.includes(el)));
-  // dpad: rebuild highlight by switching fill on the whole dpad paths
-  $('DU').setAttribute('fill',down.includes('DU')?'#3fb950':'#2b3138');
-  // pressed readout
-  const names={1:'↑',2:'↓',4:'←',8:'→',16:'START',32:'BACK',64:'L3',128:'R3',
-    256:'LB',512:'RB',4096:'A',8192:'B',16384:'X',32768:'Y'};
-  const list=Object.keys(names).filter(k=>d.buttons&k).map(k=>names[k]);
+  // face + dpad buttons via overlay hotspots
+  const hot = $('ov').querySelectorAll('[data-k]');
+  hot.forEach(el=>{
+    const k=el.getAttribute('data-k');
+    let on=false;
+    if(k==='A') on=!!(d.buttons&4096);
+    else if(k==='B') on=!!(d.buttons&8192);
+    else if(k==='X') on=!!(d.buttons&16384);
+    else if(k==='Y') on=!!(d.buttons&32768);
+    else if(k==='DU') on=!!(d.buttons&1);
+    else if(k==='DD') on=!!(d.buttons&2);
+    else if(k==='DL') on=!!(d.buttons&4);
+    else if(k==='DR') on=!!(d.buttons&8);
+    el.classList.toggle('on', on);
+  });
+  // sticks: nudge hotspot within a small radius
+  const place=(id,bx,by,x,y)=>{
+    const el=$(id);
+    el.style.left=(bx + x/32768*4.5)+'%';
+    el.style.top=(by - y/32768*4.5)+'%';
+  };
+  place('ovLS',30,42,d.ls_x,d.ls_y);
+  place('ovRS',58,55,d.rs_x,d.rs_y);
+  // triggers: fill bar width
+  $('ovLT').querySelector('i').style.width=(d.lt/255*100)+'%';
+  $('ovRT').querySelector('i').style.width=(d.rt/255*100)+'%';
+  const list=Object.keys(NAMES).filter(k=>d.buttons&k).map(k=>NAMES[k]);
   $('s-btn').textContent=list.length?list.join(' '):'—';
 }
 function drawCurve(){
@@ -226,7 +198,9 @@ class DashboardServer:
         self.host = host
         self.port = port
         self._get_latest = get_latest
-        self._messages: queue.Queue = queue.Queue(maxsize=8)
+        # Latest-value semantics: at 60 Hz a deep queue only adds latency.
+        # Keep a single slot so consumers always read the freshest state.
+        self._messages: queue.Queue = queue.Queue(maxsize=1)
         self._shutdown = threading.Event()
         self._httpd = None
         self._thread = None
@@ -241,11 +215,37 @@ class DashboardServer:
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
+                elif self.path == "/controller.png" or self.path.startswith("/img/"):
+                    # Serve a locally placed controller image next to the package.
+                    name = "controller.png" if self.path == "/controller.png" else self.path[5:]
+                    candidates = [
+                        os.path.join(os.getcwd(), name),
+                        os.path.join(os.path.dirname(__file__), "..", "..", name),
+                    ]
+                    found = next((p for p in candidates if os.path.isfile(p)), None)
+                    if found is None:
+                        self.send_error(404)
+                    else:
+                        with open(found, "rb") as fh:
+                            body = fh.read()
+                        ctype = mimetypes.guess_type(found)[0] or "image/png"
+                        self.send_response(200)
+                        self.send_header("Content-Type", ctype)
+                        self.send_header("Content-Length", str(len(body)))
+                        self.send_header("Cache-Control", "no-cache")
+                        self.end_headers()
+                        self.wfile.write(body)
                 elif self.path == "/events":
+                    # Disable Nagle: at 60 Hz, coalescing packets adds visible lag.
+                    try:
+                        self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                    except OSError:
+                        pass
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
                     self.send_header("Cache-Control", "no-cache")
                     self.send_header("Connection", "keep-alive")
+                    self.send_header("X-Accel-Buffering", "no")
                     self.end_headers()
                     try:
                         while not outer._shutdown.is_set():
@@ -253,11 +253,9 @@ class DashboardServer:
                                 msg = outer._get_latest()
                             else:
                                 try:
-                                    msg = outer._messages.get(timeout=1.0)
+                                    msg = outer._messages.get(timeout=0.2)
                                 except queue.Empty:
-                                    self.wfile.write(b": keepalive\n\n")
-                                    self.wfile.flush()
-                                    continue
+                                    continue  # no stale keepalive; just wait for fresh data
                             self.wfile.write(format_sse(msg).encode("utf-8"))
                             self.wfile.flush()
                     except (BrokenPipeError, ConnectionResetError, OSError):
@@ -280,17 +278,15 @@ class DashboardServer:
         return self
 
     def put_nowait(self, msg: dict) -> None:
+        # Drop any stale value so the SSE reader always sees the newest state.
+        try:
+            self._messages.get_nowait()
+        except queue.Empty:
+            pass
         try:
             self._messages.put_nowait(msg)
         except queue.Full:
-            try:
-                self._messages.get_nowait()
-            except queue.Empty:
-                pass
-            try:
-                self._messages.put_nowait(msg)
-            except queue.Full:
-                pass
+            pass
 
     def publish(self, sample: Sample) -> None:
         self.put_nowait({
