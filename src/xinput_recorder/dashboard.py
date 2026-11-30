@@ -81,8 +81,8 @@ def make_html() -> str:
       <rect class="trig-bg" x="575" y="4" width="50" height="7" rx="3"/>
       <rect class="trig-fill rt" id="rtFill" x="575" y="4" width="0" height="7" rx="3"/>
       <!-- shoulder buttons: exact edge-detected outlines -->
-      <polygon class="hot shoulder" data-k="LB" points="150.0,18.0 155.0,27.0 188.0,9.0 227.0,0.0 271.0,1.0 288.0,13.0 294.0,7.0 290.0,25.0 228.0,30.0 164.0,43.0"/>
-      <polygon class="hot shoulder" data-k="RB" points="550.0,6.0 554.0,10.0 567.0,1.0 611.0,0.0 654.0,11.0 690.0,33.0 694.0,22.0 690.0,37.0 681.0,29.0 672.0,42.0 659.0,43.0 610.0,30.0 555.0,26.0"/>
+      <polygon class="hot shoulder" data-k="LB" points="150.0,32.0 160.0,20.0 180.0,12.0 200.0,8.0 225.0,6.0 250.0,7.0 270.0,11.0 286.0,18.0 286.0,26.0 270.0,20.0 250.0,17.0 225.0,16.0 200.0,18.0 180.0,23.0 160.0,30.0 150.0,38.0"/>
+      <polygon class="hot shoulder" data-k="RB" points="553.0,18.0 570.0,11.0 590.0,7.0 615.0,6.0 640.0,8.0 660.0,13.0 690.0,26.0 690.0,34.0 660.0,20.0 640.0,16.0 615.0,15.0 590.0,16.0 570.0,20.0 553.0,26.0"/>
       <!-- d-pad: four arms measured from the image -->
       <rect class="hot dpad" data-k="DU" x="288" y="278" width="32" height="28" rx="2"/>
       <rect class="hot dpad" data-k="DD" x="288" y="320" width="32" height="33" rx="2"/>
