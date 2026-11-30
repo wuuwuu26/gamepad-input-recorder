@@ -310,10 +310,22 @@ class DashboardServer:
             def log_message(self, *args):
                 pass
 
+            def handle(self):
+                # Browsers close SSE connections abruptly; stay silent.
+                try:
+                    super().handle()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                    pass
+
         self._Handler = Handler
 
     def start(self):
-        self._httpd = ThreadingHTTPServer((self.host, self.port), self._Handler)
+        class QuietServer(ThreadingHTTPServer):
+            def handle_error(self, request, client_address):
+                # Suppress noise when a browser drops an SSE connection.
+                pass
+
+        self._httpd = QuietServer((self.host, self.port), self._Handler)
         self._httpd.daemon_threads = True
         self.port = self._httpd.server_address[1]
         self._thread = threading.Thread(target=self._httpd.serve_forever,
