@@ -5,4 +5,7 @@ __pycache__/
 build/
 dist/
 *.csv
+*.webp
+*.png
+*.jpg
 .superpowers/
