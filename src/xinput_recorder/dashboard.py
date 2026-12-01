@@ -81,13 +81,10 @@ def make_html() -> str:
       <rect class="trig-bg" x="575" y="4" width="50" height="7" rx="3"/>
       <rect class="trig-fill rt" id="rtFill" x="575" y="4" width="0" height="7" rx="3"/>
       <!-- shoulder buttons: exact edge-detected outlines -->
-      <rect class="hot shoulder" data-k="LB" x="126.5" y="3.6" width="140.0" height="26.0" rx="9" ry="9"/>
-      <rect class="hot shoulder" data-k="RB" x="558.3" y="5.1" width="140.0" height="26.0" rx="9" ry="9"/>
+      <path class="hot shoulder" data-k="LB" d="M 125.0,67.1 C 122.4,66.0 136.3,42.9 145.6,34.7 C 154.9,26.5 173.8,17.5 186.8,12.7 C 199.8,7.9 220.5,4.2 232.4,2.4 C 244.3,0.6 259.4,0.0 266.2,0.9 C 273.0,1.8 274.3,5.4 277.9,8.3 C 281.5,11.2 291.1,18.2 290.0,20.0 C 288.9,21.8 277.5,19.8 270.6,20.0 C 263.7,20.2 252.5,20.6 244.1,21.5 C 235.7,22.4 222.9,24.4 214.7,25.9 C 206.5,27.4 197.4,29.4 189.7,31.8 C 182.0,34.2 172.9,36.8 163.2,42.1 C 153.5,47.4 127.6,68.2 125.0,67.1 Z"/>
+      <path class="hot shoulder" data-k="RB" d="M 560.6,7.4 C 563.7,4.8 565.4,0.9 570.9,0.0 C 576.4,-0.9 589.2,0.6 597.4,1.5 C 605.6,2.4 616.3,3.7 625.3,5.9 C 634.3,8.1 647.0,10.9 657.6,16.2 C 668.2,21.5 687.7,33.5 695.9,41.2 C 704.1,48.9 713.9,66.5 712.1,67.6 C 710.3,68.7 693.4,53.8 684.1,48.5 C 674.8,43.2 661.1,35.9 650.3,32.4 C 639.5,28.9 623.4,26.8 612.1,25.0 C 600.9,23.2 584.6,21.7 575.3,20.6 C 566.0,19.5 552.5,19.6 550.3,17.6 C 548.1,15.6 557.5,10.0 560.6,7.4 Z"/>
       <!-- d-pad: four arms measured from the image -->
-      <rect class="hot dpad" data-k="DU" x="290.5" y="243.8" width="34.0" height="24.0" rx="2"/>
-      <rect class="hot dpad" data-k="DD" x="287.6" y="319.0" width="34.0" height="31.0" rx="2"/>
-      <rect class="hot dpad" data-k="DL" x="247.7" y="291.3" width="34.0" height="12.0" rx="2"/>
-      <rect class="hot dpad" data-k="DR" x="326.0" y="289.8" width="36.0" height="12.0" rx="2"/>
+      <path class="hot dpad" data-k="CROSS" data-mask="0xF" d="M 286.8,239.7 C 291.6,235.4 324.4,235.4 329.4,239.7 C 334.4,244.0 324.9,272.2 329.4,276.5 C 333.9,280.8 363.1,271.4 367.6,276.5 C 372.1,281.6 372.2,315.6 367.6,320.6 C 363.0,325.6 332.5,315.2 327.9,319.1 C 323.3,323.0 332.4,350.3 327.9,354.4 C 323.4,358.5 294.3,358.7 289.7,354.4 C 285.1,350.1 292.7,321.9 288.2,317.6 C 283.7,313.3 255.8,322.4 251.5,317.6 C 247.2,312.8 247.2,281.3 251.5,276.5 C 255.8,271.7 284.1,280.8 288.2,276.5 C 292.3,272.2 282.0,244.0 286.8,239.7 Z"/>
       <!-- face buttons (Hough centers) -->
       <circle class="hot btn" data-k="A" cx="634" cy="218" r="31" style="--c:#3fb950"/>
       <circle class="hot btn" data-k="B" cx="691" cy="164" r="30" style="--c:#f85149"/>
@@ -147,7 +144,10 @@ function drawPad(d){
               LB:0x100,RB:0x200,BACK:0x20,START:0x10,L3:0x40,R3:0x80};
   document.querySelectorAll('#pad [data-k]').forEach(el=>{
     const k=el.getAttribute('data-k');
-    el.classList.toggle('on', !!(d.buttons & (MASK[k]||0)));
+    const mask=el.getAttribute('data-mask');
+    const on = mask ? !!(d.buttons & parseInt(mask))
+                    : !!(d.buttons & (MASK[k]||0));
+    el.classList.toggle('on', on);
   });
   // sticks: move the whole ring holder within the stick radius
   const mv=(id,x,y)=>{ const el=$(id); if(el) el.setAttribute('transform',
@@ -233,6 +233,7 @@ class DashboardServer:
                     body = make_html().encode("utf-8")
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
