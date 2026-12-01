@@ -1,0 +1,405 @@
+"""SSE web dashboard backed only by the Python standard library."""
+
+import json
+import mimetypes
+import os
+import queue
+import socket
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from .models import Sample
+
+
+def format_sse(data: dict) -> str:
+    return "data: " + json.dumps(data) + "\n\n"
+
+
+def make_html() -> str:
+    return r"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XInput Recorder — Live</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --txt:#e6edf3;
+          --dim:#8b949e; --a:#3fb950; --b:#f85149; --x:#58a6ff; --y:#d29922; }
+  * { box-sizing:border-box; }
+  body { background:var(--bg); color:var(--txt); margin:0; padding:18px;
+         font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { display:flex; align-items:baseline; gap:14px; margin-bottom:14px; flex-wrap:wrap; }
+  h1 { font-size:1.05rem; margin:0; font-weight:600; letter-spacing:.3px; }
+  .live { color:var(--a); font-size:.75rem; display:inline-flex; align-items:center; gap:6px; }
+  .live::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--a);
+                  box-shadow:0 0 8px var(--a); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .cards { display:grid; grid-template-columns:minmax(380px,1fr) minmax(380px,1fr); gap:16px; }
+  @media(max-width:840px){ .cards { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:1px;
+             color:var(--dim); margin:0 0 10px; font-weight:600; }
+  #pad { width:100%; height:auto; display:block; }
+  #pad image { pointer-events:none; }
+  #pad.noimg image { opacity:0; }
+  /* SVG hotspots: invisible until active */
+  #pad .hot { fill:transparent; stroke:transparent; stroke-width:3; transition:none; }
+  #pad .hot.on { stroke:var(--c,#3fb950); fill:rgba(63,185,80,.28);
+                 filter:drop-shadow(0 0 6px var(--c,#3fb950)); }
+  #pad .hot.shoulder.on { fill:rgba(63,185,80,.45); }
+  #pad .hot.dpad.on { fill:rgba(63,185,80,.5); stroke:#3fb950; }
+  #pad .hot.stick { stroke:rgba(88,166,255,.6); fill:rgba(88,166,255,.05); stroke-width:4; }
+  #pad .hot.mini { stroke-width:3; }
+  #pad .hot.unsupported { stroke:rgba(139,148,158,.55); stroke-width:2;
+                          stroke-dasharray:5 4; fill:rgba(139,148,158,.05); }
+  #pad .trig-bg { fill:rgba(255,255,255,.14); }
+  #pad .trig-fill.lt { fill:#58a6ff; }
+  #pad .trig-fill.rt { fill:#f85149; }
+  #pad .note { fill:#8b949e; font-size:13px; text-anchor:middle; }
+  #curve { width:100%; height:380px; display:block; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px;
+          padding:10px 12px; }
+  .stat .k { font-size:.68rem; color:var(--dim); text-transform:uppercase; letter-spacing:.6px; }
+  .stat .v { font-size:1.15rem; font-variant-numeric:tabular-nums; margin-top:3px; }
+  .hint { color:var(--dim); font-size:.75rem; margin-top:14px; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:.72rem; color:var(--dim); margin-top:8px; }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+</style></head><body>
+<header>
+  <h1>XInput Recorder</h1>
+  <span class="live" id="live">LIVE</span>
+  <span class="hint" id="conn">waiting for controller…</span>
+</header>
+<div class="cards">
+  <div class="card">
+    <h2>Controller</h2>
+    <svg id="pad" viewBox="0 -34 838 619" xmlns="http://www.w3.org/2000/svg">
+      <g transform="translate(0,34)">
+      <image href="data:image/png;base64,<IMG>" width="838" height="585"
+             onerror="this.parentNode.classList.add('noimg')"/>
+      <!-- analog triggers: bar above each shoulder -->
+      <rect class="trig-bg" x="205" y="-64" width="50" height="7" rx="3"/>
+      <rect class="trig-fill lt" id="ltFill" x="205" y="-64" width="0" height="7" rx="3"/>
+      <rect class="trig-bg" x="575" y="-64" width="50" height="7" rx="3"/>
+      <rect class="trig-fill rt" id="rtFill" x="575" y="-64" width="0" height="7" rx="3"/>
+      <!-- shoulder buttons: exact edge-detected outlines -->
+      <path class="hot shoulder" data-k="LB" d="M 125.0,67.1 C 122.4,66.0 136.3,42.9 145.6,34.7 C 154.9,26.5 173.8,17.5 186.8,12.7 C 199.8,7.9 220.5,4.2 232.4,2.4 C 244.3,0.6 259.4,0.0 266.2,0.9 C 273.0,1.8 274.3,5.4 277.9,8.3 C 281.5,11.2 291.1,18.2 290.0,20.0 C 288.9,21.8 277.5,19.8 270.6,20.0 C 263.7,20.2 252.5,20.6 244.1,21.5 C 235.7,22.4 222.9,24.4 214.7,25.9 C 206.5,27.4 197.4,29.4 189.7,31.8 C 182.0,34.2 172.9,36.8 163.2,42.1 C 153.5,47.4 127.6,68.2 125.0,67.1 Z"/>
+      <path class="hot shoulder" data-k="RB" d="M 560.6,7.4 C 563.7,4.8 565.4,0.9 570.9,0.0 C 576.4,-0.9 589.2,0.6 597.4,1.5 C 605.6,2.4 616.3,3.7 625.3,5.9 C 634.3,8.1 647.0,10.9 657.6,16.2 C 668.2,21.5 687.7,33.5 695.9,41.2 C 704.1,48.9 713.9,66.5 712.1,67.6 C 710.3,68.7 693.4,53.8 684.1,48.5 C 674.8,43.2 661.1,35.9 650.3,32.4 C 639.5,28.9 623.4,26.8 612.1,25.0 C 600.9,23.2 584.6,21.7 575.3,20.6 C 566.0,19.5 552.5,19.6 550.3,17.6 C 548.1,15.6 557.5,10.0 560.6,7.4 Z"/>
+      <!-- d-pad: four arms measured from the image -->
+      <path class="hot dpad" data-k="DU" d="M 288.2,276.5 L 286.8,239.7 Q 308.1,231.7 329.4,239.7 L 329.4,276.5 Z"/>
+      <path class="hot dpad" data-k="DR" d="M 329.4,276.5 L 367.6,276.5 Q 375.6,298.6 367.6,320.6 L 329.4,319.5 Z"/>
+      <path class="hot dpad" data-k="DD" d="M 327.9,319.1 L 327.9,354.4 Q 308.8,362.4 289.7,354.4 L 288.2,319.5 Z"/>
+      <path class="hot dpad" data-k="DL" d="M 288.2,317.6 L 251.5,317.6 Q 243.5,297.1 251.5,276.5 L 288.2,276.5 Z"/>
+      <!-- face buttons (Hough centers) -->
+      <circle class="hot btn" data-k="A" cx="634" cy="218" r="31" style="--c:#3fb950"/>
+      <circle class="hot btn" data-k="B" cx="691" cy="164" r="30" style="--c:#f85149"/>
+      <circle class="hot btn" data-k="X" cx="577" cy="161" r="31" style="--c:#58a6ff"/>
+      <circle class="hot btn" data-k="Y" cx="634" cy="106" r="32" style="--c:#d29922"/>
+      <!-- sticks (moveable rings) -->
+      <g class="stick-holder" id="lsHolder" transform="translate(0,0)">
+        <circle class="hot stick" cx="204" cy="163" r="56"/>
+      </g>
+      <g class="stick-holder" id="rsHolder" transform="translate(0,0)">
+        <circle class="hot stick" cx="529" cy="289" r="54"/>
+      </g>
+      <!-- view / menu -->
+      <circle class="hot mini" data-k="BACK" cx="357" cy="159" r="17"/>
+      <circle class="hot mini" data-k="START" cx="480" cy="159" r="16"/>
+      <!-- unsupported (XInput does not expose these) -->
+      <circle class="hot unsupported" cx="417" cy="78" r="34"/>
+      <rect class="hot unsupported" x="393" y="195" width="45" height="25" rx="9"/>
+      <text class="note" x="300" y="575">Guide / Capture: not exposed by XInputGetState</text>
+          </g>
+    </svg>
+  </div>
+  <div class="card">
+    <h2>Live signals</h2>
+    <canvas id="curve" width="560" height="380"></canvas>
+    <div class="legend">
+      <span><i style="background:#3fb950"></i>A/B/X/Y</span>
+      <span><i style="background:#58a6ff"></i>LB/RB</span>
+      <span><i style="background:#d29922"></i>D-Pad</span>
+      <span><i style="background:#bc8cff"></i>Start/Back/L3/R3</span>
+      <span><i style="background:#58a6ff"></i>LT</span>
+      <span><i style="background:#f85149"></i>RT</span>
+      <span><i style="background:#d29922"></i>LS-X/Y</span>
+      <span><i style="background:#bc8cff"></i>RS-X/Y</span>
+    </div>
+  </div>
+</div>
+<div class="stats">
+  <div class="stat"><div class="k">Sample rate</div><div class="v" id="s-rate">— Hz</div></div>
+  <div class="stat"><div class="k">Samples</div><div class="v" id="s-count">0</div></div>
+  <div class="stat"><div class="k">Pressed</div><div class="v" id="s-btn">—</div></div>
+  <div class="stat"><div class="k">Latency</div><div class="v" id="s-lat">— ms</div></div>
+  <div class="stat"><div class="k">Connection</div><div class="v" id="s-conn">—</div></div>
+</div>
+<p class="hint">Recording at 1000 Hz · dashboard @ 60 Hz (TCP_NODELAY) · waveform @ 30 fps · end-to-end latency shown above · data via SSE · no external libraries</p>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('curve').getContext('2d');
+const N=140;
+const BTN_ORDER=[["Y",0x8000],["X",0x4000],["B",0x2000],["A",0x1000],
+  ["RB",0x200],["LB",0x100],["R3",0x80],["L3",0x40],
+  ["BACK",0x20],["START",0x10],["DR",0x8],["DL",0x4],["DD",0x2],["DU",0x1]];
+const hist={lt:[],rt:[],lsx:[],lsy:[],rsx:[],rsy:[]};
+BTN_ORDER.forEach(([n])=>hist[n]=[]);
+const NAMES={1:'↑',2:'↓',4:'←',8:'→',16:'START',32:'BACK',64:'L3',128:'R3',
+  256:'LB',512:'RB',4096:'A',8192:'B',16384:'X',32768:'Y'};
+let lastCount=0,lastT=performance.now(),rate=0;
+function drawPad(d){
+  $('conn').textContent = d.connected?'Controller connected':'Controller disconnected';
+  $('s-conn').textContent = d.connected?'OK':'OFFLINE';
+  $('s-conn').style.color = d.connected?'#3fb950':'#f85149';
+  if(!d.connected) return;
+  // SVG hotspots share the image's native coordinate system.
+  const MASK={A:0x1000,B:0x2000,X:0x4000,Y:0x8000,DU:0x1,DD:0x2,DL:0x4,DR:0x8,
+              LB:0x100,RB:0x200,BACK:0x20,START:0x10,L3:0x40,R3:0x80};
+  document.querySelectorAll('#pad [data-k]').forEach(el=>{
+    const k=el.getAttribute('data-k');
+    const mask=el.getAttribute('data-mask');
+    const on = mask ? !!(d.buttons & parseInt(mask))
+                    : !!(d.buttons & (MASK[k]||0));
+    el.classList.toggle('on', on);
+  });
+  // sticks: move the whole ring holder within the stick radius
+  const mv=(id,x,y)=>{ const el=$(id); if(el) el.setAttribute('transform',
+    `translate(${(x/32768*22).toFixed(1)},${(-y/32768*22).toFixed(1)})`); };
+  mv('lsHolder',d.ls_x,d.ls_y); mv('rsHolder',d.rs_x,d.rs_y);
+  // analog triggers: fill bar width (native px)
+  $('ltFill').setAttribute('width',(d.lt/255*50).toFixed(1));
+  $('rtFill').setAttribute('width',(d.rt/255*50).toFixed(1));
+  const list=Object.keys(NAMES).filter(k=>d.buttons&k).map(k=>NAMES[k]);
+  $('s-btn').textContent=list.length?list.join(' '):'—';
+}
+function drawCurve(){
+  const W=560,H=380; cv.clearRect(0,0,W,H);
+  cv.fillStyle='#0d1117'; cv.fillRect(0,0,W,H);
+  // 14 digital tracks in the top 280px, each ~18px tall
+  const rows=BTN_ORDER.length, top=6, dh=18;
+  const colors={A:'#3fb950',B:'#f85149',X:'#58a6ff',Y:'#d29922',
+    LB:'#58a6ff',RB:'#58a6ff',DU:'#d29922',DD:'#d29922',DL:'#d29922',DR:'#d29922',
+    START:'#bc8cff',BACK:'#bc8cff',L3:'#bc8cff',R3:'#bc8cff'};
+  BTN_ORDER.forEach(([name],i)=>{
+    const y0=top+i*dh;
+    cv.fillStyle='rgba(255,255,255,.03)'; cv.fillRect(0,y0,W,dh-2);
+    cv.fillStyle='#8b949e'; cv.font='10px monospace'; cv.fillText(name,4,y0+12);
+    const arr=hist[name]; if(arr.length<2) return;
+    cv.strokeStyle=colors[name]||'#3fb950'; cv.lineWidth=1.8; cv.beginPath();
+    arr.forEach((v,j)=>{
+      const x=34+j/(N-1)*(W-38), y=v? y0+4 : y0+14;
+      j?cv.lineTo(x,y):cv.moveTo(x,y);
+    });
+    cv.stroke();
+  });
+  // analog tracks in the bottom 90px: LT, RT, LS-X, RS-X
+  const an=[['lt','#58a6ff'],['rt','#f85149'],['lsx','#d29922'],['rsx','#bc8cff']];
+  const base=top+rows*dh+8, ah=18;
+  an.forEach(([name,col],i)=>{
+    const y0=base+i*ah;
+    cv.fillStyle='#8b949e'; cv.font='10px monospace'; cv.fillText(name.toUpperCase(),4,y0+11);
+    const arr=hist[name]; if(arr.length<2) return;
+    cv.strokeStyle=col; cv.lineWidth=1.6; cv.beginPath();
+    arr.forEach((v,j)=>{
+      const x=34+j/(N-1)*(W-38), y=y0+15-v*12;
+      j?cv.lineTo(x,y):cv.moveTo(x,y);
+    });
+    cv.stroke();
+  });
+}
+let latSmoothed=0, pending=null, dirty=false;
+const es=new EventSource('/events');
+es.onmessage=e=>{
+  const d=JSON.parse(e.data);
+  // true end-to-end latency: server wall clock -> browser wall clock
+  if(d.wall){ const browserNow=performance.timeOrigin+performance.now();
+    const lat=Math.max(0,browserNow-d.wall*1000);
+    latSmoothed=latSmoothed?latSmoothed*0.85+lat*0.15:lat;
+    $('s-lat').textContent=latSmoothed.toFixed(1)+' ms';
+    $('s-lat').style.color=latSmoothed>50?'#f85149':(latSmoothed>20?'#d29922':'#3fb950');
+  }
+  // Just store the newest state; painting happens in rAF, aligned to vsync.
+  pending=d; dirty=true;
+  if(d.sample_count!=null){
+    const now=performance.now();
+    const dc=d.sample_count-lastCount, dt=(now-lastT)/1000;
+    if(dt>0.1){ rate=rate*0.7+(dc/dt)*0.3; lastCount=d.sample_count; lastT=now; }
+    $('s-rate').textContent=Math.round(rate)+' Hz';
+  }
+  $('s-count').textContent=d.sample_count??'—';
+};
+// Controller highlights paint at full display rate (stays responsive).
+// The waveform is throttled to ~30fps: redrawing 18 tracks x 140 points at
+// 240Hz is the main rendering cost and is visually unnecessary.
+let lastCurve=0;
+function frame(ts){
+  if(dirty && pending){
+    const d=pending; pending=null; dirty=false;
+    drawPad(d);                       // always: buttons/sticks must track instantly
+    BTN_ORDER.forEach(([n,m])=>hist[n].push((d.buttons&m)?1:0));
+    hist.lt.push(d.lt/255); hist.rt.push(d.rt/255);
+    hist.lsx.push((d.ls_x+32768)/65535); hist.lsy.push((d.ls_y+32768)/65535);
+    hist.rsx.push((d.rs_x+32768)/65535); hist.rsy.push((d.rs_y+32768)/65535);
+    for(const k in hist){ if(hist[k].length>N) hist[k].shift(); }
+    if(ts - lastCurve >= 33){ drawCurve(); lastCurve = ts; }  // ~30fps waveform
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+es.onerror=()=>{ $('live').textContent='RECONNECTING'; $('live').style.color='#f85149'; };
+es.onopen=()=>{ $('live').textContent='LIVE'; $('live').style.color='#3fb950'; };
+</script></body></html>"""
+
+
+class DashboardServer:
+    """Tiny HTTP server streaming live controller state over SSE."""
+
+    def __init__(self, host="127.0.0.1", port=8765, get_latest=None):
+        self.host = host
+        self.port = port
+        self._get_latest = get_latest
+        # Latest-value semantics: at 60 Hz a deep queue only adds latency.
+        # Keep a single slot so consumers always read the freshest state.
+        self._messages: queue.Queue = queue.Queue(maxsize=1)
+        self._shutdown = threading.Event()
+        self._httpd = None
+        self._thread = None
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/":
+                    body = make_html().encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif self.path == "/controller.png" or self.path.startswith("/img/"):
+                    # Serve a locally placed controller image. Auto-discovers any
+                    # webp/png/jpg in the work dir so the user can just drop it in.
+                    found = None
+                    if self.path == "/controller.png":
+                        search_dirs = (os.getcwd(),
+                                       os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+                        # 1) prefer the exact cut-out we generated
+                        for d in search_dirs:
+                            cand = os.path.join(d, "controller.png")
+                            if os.path.isfile(cand):
+                                found = cand
+                                break
+                        # 2) fall back to any image the user dropped in
+                        if found is None:
+                            for d in search_dirs:
+                                if not os.path.isdir(d):
+                                    continue
+                                for fn in sorted(os.listdir(d)):
+                                    if fn.lower().endswith((".webp", ".png", ".jpg", ".jpeg")):
+                                        cand = os.path.join(d, fn)
+                                        if os.path.isfile(cand):
+                                            found = cand
+                                            break
+                                if found:
+                                    break
+                    else:
+                        name = os.path.basename(self.path[5:])
+                        cand = os.path.join(os.getcwd(), name)
+                        if os.path.isfile(cand):
+                            found = cand
+                    if found is None:
+                        self.send_error(404)
+                    else:
+                        with open(found, "rb") as fh:
+                            body = fh.read()
+                        ctype = mimetypes.guess_type(found)[0] or "image/png"
+                        self.send_response(200)
+                        self.send_header("Content-Type", ctype)
+                        self.send_header("Content-Length", str(len(body)))
+                        self.send_header("Cache-Control", "no-cache")
+                        self.end_headers()
+                        self.wfile.write(body)
+                elif self.path == "/events":
+                    # Disable Nagle: at 60 Hz, coalescing packets adds visible lag.
+                    try:
+                        self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                    except OSError:
+                        pass
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("Connection", "keep-alive")
+                    self.send_header("X-Accel-Buffering", "no")
+                    self.end_headers()
+                    try:
+                        while not outer._shutdown.is_set():
+                            if outer._get_latest is not None:
+                                msg = outer._get_latest()
+                            else:
+                                try:
+                                    msg = outer._messages.get(timeout=0.2)
+                                except queue.Empty:
+                                    continue  # no stale keepalive; just wait for fresh data
+                            self.wfile.write(format_sse(msg).encode("utf-8"))
+                            self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError, OSError):
+                        pass
+                else:
+                    self.send_error(404)
+
+            def log_message(self, *args):
+                pass
+
+            def handle(self):
+                # Browsers close SSE connections abruptly; stay silent.
+                try:
+                    super().handle()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                    pass
+
+        self._Handler = Handler
+
+    def start(self):
+        class QuietServer(ThreadingHTTPServer):
+            def handle_error(self, request, client_address):
+                # Suppress noise when a browser drops an SSE connection.
+                pass
+
+        self._httpd = QuietServer((self.host, self.port), self._Handler)
+        self._httpd.daemon_threads = True
+        self.port = self._httpd.server_address[1]
+        self._thread = threading.Thread(target=self._httpd.serve_forever,
+                                        daemon=True, name="xinput-dashboard")
+        self._thread.start()
+        return self
+
+    def put_nowait(self, msg: dict) -> None:
+        # Drop any stale value so the SSE reader always sees the newest state.
+        try:
+            self._messages.get_nowait()
+        except queue.Empty:
+            pass
+        try:
+            self._messages.put_nowait(msg)
+        except queue.Full:
+            pass
+
+    def publish(self, sample: Sample) -> None:
+        self.put_nowait({
+            "timestamp_us": sample.timestamp_us,
+            "buttons": sample.buttons,
+            "lt": sample.lt,
+            "rt": sample.rt,
+            "ls_x": sample.ls_x,
+            "ls_y": sample.ls_y,
+            "rs_x": sample.rs_x,
+            "rs_y": sample.rs_y,
+            "connected": sample.connected,
+        })
+
+    def stop(self):
+        self._shutdown.set()
+        if self._httpd is not None:
+            self._httpd.shutdown()
+            self._httpd.server_close()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
