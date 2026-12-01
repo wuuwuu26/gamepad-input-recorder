@@ -1,30 +1,36 @@
-# xinput-recorder
+# XInput Recorder
 
-只读、高频的 Windows XInput 手柄输入采集库，用于学术与行为研究。
+[中文文档](README.zh-CN.md)
 
-它后台轮询 `XInputGetState()`（不修改游戏、不注入输入、不抢焦点），以默认 1000 Hz 记录玩家在**任意游戏**中的手柄操作，附带微秒级时间戳。核心零强制第三方依赖，可边录边看实时 Web 仪表盘。
+A **read-only, high-frequency Xbox controller input recorder** for academic and behavioral research, with a live web dashboard.
 
-## 原理
+It polls `XInputGetState()` in the background (no input injection, no focus stealing, no game modification) and records a player's controller activity in **any game** at up to 1000 Hz with microsecond timestamps. The core package has **zero mandatory third-party dependencies**.
 
-XInput 是共享轮询 API：游戏每帧读手柄，独立进程也能同时读到同一份状态。本库的 `XInputGetState()` 是只读快照、无副作用，既不会消耗游戏的按键事件，也不会改变游戏读到的状态。已查证 MSDN 文档确认此行为。
+> Windows only (`xinput1_4.dll`), XInput-compatible controllers. No keyboard/mouse capture, no key injection or macros.
 
-> 仅支持 **Windows**（`xinput1_4.dll`）与 XInput 兼容手柄；不记录键鼠，不做按键注入/宏。
+---
 
-## 安装
+## How it works
+
+XInput is a shared-polling API: a game reads the controller each frame, and an independent process can read the same state at the same time. `XInputGetState()` returns a read-only state snapshot with no side effects — it neither consumes the game's button events nor changes what the game sees (verified against MSDN). This makes the recorder a true measuring instrument: the game runs normally while recording.
+
+## Install
 
 ```bash
 pip install .
-# 开发 / 分析可选依赖
+# development / analysis extras
 pip install -e ".[dev,analysis]"
 ```
 
-## 用法一：Python API
+## Usage
+
+### Python API
 
 ```python
 from xinput_recorder import ControllerRecorder, analyze_file
 
 with ControllerRecorder(hz=1000, user_index=0, out="session.csv",
-                        dashboard=True) as rec:   # 游戏此时正常游玩
+                        dashboard=True) as rec:   # play your game during this block
     ...
 
 session = rec.session
@@ -33,54 +39,64 @@ print(result["stats"])
 print(result["events"][:3])
 ```
 
-## 用法二：命令行
+### CLI
 
 ```bash
-# 边录边看（默认 1000 Hz，录到 session.csv）
+# Record at 1000 Hz with a live dashboard
 xinput-record --hz 1000 --out session.csv --user 0 --dashboard
 
-# 局域网访问仪表盘（手机/平板/副屏）
+# LAN access (phone / tablet / second screen)
 xinput-record --out session.csv --dashboard --host 0.0.0.0
 
-# 无手柄演示
+# No-controller demo
 xinput-record --source fake --seconds 3 --dashboard
 
-# 实测采样精度
+# Measure actual sampling performance
 xinput-selftest --seconds 2
 ```
 
-`--dashboard` 后浏览器打开 `http://127.0.0.1:8765/`（局域网用本机 IP）。画面展示手柄按键高亮、双摇杆位置、扳机压力、采样统计与滚动曲线；推送降采样到 30 Hz，不影响录制精度。
+With `--dashboard`, open `http://127.0.0.1:8765/` in a browser (use the machine's IP for LAN). The dashboard shows button highlights, both sticks, trigger pressure, a live waveform for every button, and measured end-to-end latency. Highlights stay responsive while the waveform is throttled to 30 fps for smoothness.
 
-## CSV 字段
+### Persistent dashboard
 
-| 列 | 含义 |
+```bash
+python run_dashboard.py --out dashboard_live.csv    # runs until Ctrl-C
+python run_dashboard.py --user 1                     # controller on slot 1
+python run_dashboard.py --no-record                  # dashboard only
+```
+
+## CSV columns
+
+| Column | Meaning |
 |---|---|
-| `timestamp_us` | 微秒级单调时钟时间戳 |
-| `packet` | XInput 包号（状态变化时递增） |
-| `buttons` | 16 位按键位掩码 |
-| `lt` / `rt` | 左右扳机压力 0–255 |
-| `ls_x,ls_y,rs_x,rs_y` | 双摇杆坐标 -32768…32767 |
-| `connected` | 手柄连接状态（1/0） |
-| `held_us` | 状态持续时长（`change_only` 模式下有效） |
+| `timestamp_us` | Microsecond monotonic timestamp |
+| `packet` | XInput packet number (increments on state change) |
+| `buttons` | 16-bit button bitmask |
+| `lt` / `rt` | Left/right trigger pressure, 0–255 |
+| `ls_x,ls_y,rs_x,rs_y` | Stick coordinates, -32768…32767 |
+| `connected` | Connection state (1/0) |
+| `held_us` | State duration (meaningful in `change_only` mode) |
 
-`--change-only` 仅在状态变化时记一行，可显著减小文件（1 kHz 全量约 60–100 MB/小时）。
+`--change-only` writes one row per state change instead of every sample — a full 1 kHz recording is roughly 60–100 MB/hour, so this can shrink files considerably.
 
-## 分析模块
+## Analysis API
 
-- `events(session)`：按键按下/抬起事件、按压时长
-- `trigger_curves(session)`：扳机力度曲线、峰值、上升时间
-- `stick_trajectory(session, side)`：摇杆轨迹、路径长度、抖动 RMS
-- `stats(session)`：实际采样率、平均/最大间隔、抖动
-- `analyze_file(path)`：一次返回以上全部结果（dict）
+- `events(session)` — button press/release events and durations
+- `trigger_curves(session)` — trigger force curves, peaks, rise times
+- `stick_trajectory(session, side)` — stick path length, tremor RMS
+- `stats(session)` — achieved sample rate, interval mean/max, jitter
+- `analyze_file(path)` — all of the above in one dict
 
-## 精度说明
+## Accuracy
 
-Python 的 `time.sleep()` 在 Windows 上精度约 1 ms。采集线程采用「sleep 大部分间隔 + 末段自旋」的自适应策略追求 1 kHz；`xinput-selftest` 会**实测**达成率、平均/最大间隔与抖动并如实报告，不虚标精度。开启仪表盘不会降低采集频率（推送独立降采样）。
+Windows `time.sleep()` resolution is about 1 ms. The sampler uses an adaptive "sleep most of the interval, spin for the remainder" strategy to approach 1 kHz. `xinput-selftest` **measures** the achieved rate, mean/max interval and jitter and reports them honestly rather than claiming a guaranteed rate. Enabling the dashboard does not reduce recording fidelity (its push loop is decoupled).
 
-## 测试
+Note: the Xbox Guide and Share/Capture buttons are not exposed by `XInputGetState()`; they are marked on the dashboard as unsupported.
+
+## Tests
 
 ```bash
 python -m pytest -q
 ```
 
-全部测试注入假数据源，无需真实手柄、可在任意平台运行。
+All tests inject a fake source: no real controller needed, and they run on any platform.
