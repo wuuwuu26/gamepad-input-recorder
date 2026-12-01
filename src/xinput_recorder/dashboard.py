@@ -133,7 +133,7 @@ def make_html() -> str:
   <div class="stat"><div class="k">Latency</div><div class="v" id="s-lat">— ms</div></div>
   <div class="stat"><div class="k">Connection</div><div class="v" id="s-conn">—</div></div>
 </div>
-<p class="hint">Recording at 1000 Hz · dashboard @ 240 Hz (TCP_NODELAY) · end-to-end latency shown above · data via SSE · no external libraries</p>
+<p class="hint">Recording at 1000 Hz · dashboard @ 60 Hz (TCP_NODELAY) · waveform @ 30 fps · end-to-end latency shown above · data via SSE · no external libraries</p>
 <script>
 const $=id=>document.getElementById(id);
 const cv=$('curve').getContext('2d');
@@ -227,17 +227,20 @@ es.onmessage=e=>{
   }
   $('s-count').textContent=d.sample_count??'—';
 };
-// Paint once per display frame (vsync-aligned): no half-frame wasted paint.
-function frame(){
+// Controller highlights paint at full display rate (stays responsive).
+// The waveform is throttled to ~30fps: redrawing 18 tracks x 140 points at
+// 240Hz is the main rendering cost and is visually unnecessary.
+let lastCurve=0;
+function frame(ts){
   if(dirty && pending){
     const d=pending; pending=null; dirty=false;
-    drawPad(d);
+    drawPad(d);                       // always: buttons/sticks must track instantly
     BTN_ORDER.forEach(([n,m])=>hist[n].push((d.buttons&m)?1:0));
     hist.lt.push(d.lt/255); hist.rt.push(d.rt/255);
     hist.lsx.push((d.ls_x+32768)/65535); hist.lsy.push((d.ls_y+32768)/65535);
     hist.rsx.push((d.rs_x+32768)/65535); hist.rsy.push((d.rs_y+32768)/65535);
     for(const k in hist){ if(hist[k].length>N) hist[k].shift(); }
-    drawCurve();
+    if(ts - lastCurve >= 33){ drawCurve(); lastCurve = ts; }  // ~30fps waveform
   }
   requestAnimationFrame(frame);
 }
