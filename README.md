@@ -100,3 +100,7 @@ python -m pytest -q
 ```
 
 All tests inject a fake source: no real controller needed, and they run on any platform.
+
+## License
+
+[MIT](LICENSE) © 2026 wuuwuu26
