@@ -8,6 +8,8 @@ It polls `XInputGetState()` in the background (no input injection, no focus stea
 
 > Windows only (`xinput1_4.dll`), XInput-compatible controllers. No keyboard/mouse capture, no key injection or macros.
 
+![Live dashboard: controller highlights, per-button waveforms, trigger bars and measured latency](docs/images/dashboard.png)
+
 ---
 
 ## How it works
@@ -56,6 +58,10 @@ xinput-selftest --seconds 2
 ```
 
 With `--dashboard`, open `http://127.0.0.1:8765/` in a browser (use the machine's IP for LAN). The dashboard shows button highlights, both sticks, trigger pressure, a live waveform for every button, and measured end-to-end latency. Highlights stay responsive while the waveform is throttled to 30 fps for smoothness.
+
+It is also fully responsive, so the same page works on a phone or tablet over the LAN:
+
+<img src="docs/images/dashboard-mobile.png" alt="Dashboard on a narrow screen: stacked controller and live signals" width="320">
 
 ### Persistent dashboard
 

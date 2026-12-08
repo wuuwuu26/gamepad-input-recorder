@@ -8,5 +8,6 @@ dist/
 *.webp
 *.png
 *.jpg
+!docs/images/*.png
 .superpowers/
 docs/superpowers/

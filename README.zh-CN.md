@@ -8,6 +8,8 @@
 
 > 仅支持 Windows（`xinput1_4.dll`）与 XInput 兼容手柄；不采集键鼠，不做按键注入或宏。
 
+![实时仪表盘：按键高亮、逐键波形、扳机条与实测延迟](docs/images/dashboard.png)
+
 ---
 
 ## 原理
@@ -56,6 +58,10 @@ xinput-selftest --seconds 2
 ```
 
 使用 `--dashboard` 后在浏览器打开 `http://127.0.0.1:8765/`（局域网用本机 IP）。仪表盘显示按键高亮、双摇杆、扳机压力、每个按键的实时波形，以及实测端到端延迟。高亮保持全速跟手，波形限流到 30 fps 以保证流畅。
+
+页面同样完全自适应，通过局域网在手机或平板上打开即可：
+
+<img src="docs/images/dashboard-mobile.png" alt="窄屏下的仪表盘：手柄与实时信号上下堆叠" width="320">
 
 ### 常驻仪表盘
 
